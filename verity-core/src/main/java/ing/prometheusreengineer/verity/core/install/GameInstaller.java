@@ -18,8 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Makes an already-described version launchable: vanilla JSON, client jar, libraries, assets and logging
- * config. Loader installers write their version JSON first and then call {@link #complete}.
+ * Makes an already-described version launchable: vanilla JSON, client jar, libraries and logging config. Loader
+ * installers write their version JSON first and then call {@link #complete}. Assets are separate ({@link #assets}):
+ * they're only needed to launch, and a profile may go without them.
  */
 public final class GameInstaller {
     public static final String RESOURCES = "https://resources.download.minecraft.net/";
@@ -80,7 +81,6 @@ public final class GameInstaller {
             }
         }
 
-        installAssets(merged, progress);
         installLogging(merged);
         return new InstalledVersion(versionId, merged, jar);
     }
@@ -100,15 +100,35 @@ public final class GameInstaller {
         ctx.downloader().downloadAll(libs, progress);
     }
 
-    void installAssets(VersionJson v, Progress progress) throws IOException {
-        if (v.assetIndex == null) return;
-        progress.stage("Downloading assets (" + v.assetIndex.id + ")");
+    /**
+     * The folders a launch reads assets from: {@code root} for {@code assets_root}, {@code gameAssets} for
+     * {@code game_assets} (legacy versions' virtual copy), and {@code resources}, when not null, a folder to copy into
+     * the game directory (the oldest versions read their assets from there).
+     */
+    public record AssetFolders(Path root, Path gameAssets, Path resources) {
+    }
+
+    /**
+     * Sets up {@code v}'s assets: with {@code full}, downloads its index and objects from Mojang; without, writes an
+     * empty index of the same name in a folder of its own (assets/none), so the game starts without any and the real
+     * index, if another profile downloads it, stays as it is.
+     */
+    public AssetFolders assets(VersionJson v, boolean full, Progress progress) throws IOException {
         Path assets = ctx.home().assets();
+        if (v.assetIndex == null) return new AssetFolders(assets, assets, null);
+        if (!full) {
+            Path root = assets.resolve("none");
+            Path index = root.resolve("indexes").resolve(v.assetIndex.id + ".json");
+            if (!Files.isRegularFile(index)) FileUtil.writeAtomically(index, EMPTY_INDEX);
+            return new AssetFolders(root, root, null);
+        }
+        progress.stage("Downloading assets (" + v.assetIndex.id + ")");
         Path indexFile = assets.resolve("indexes").resolve(v.assetIndex.id + ".json");
         ctx.downloader().download(new Downloader.Artifact(List.of(URI.create(v.assetIndex.url)), indexFile, v.assetIndex.sha1,
                 v.assetIndex.size, true));
         JsonNode index = Json.tree(indexFile);
-        boolean virtual = index.path("virtual").asBoolean(false) || index.path("map_to_resources").asBoolean(false);
+        boolean mapToResources = index.path("map_to_resources").asBoolean(false);
+        boolean virtual = index.path("virtual").asBoolean(false) || mapToResources;
         List<Downloader.Artifact> objects = new ArrayList<>();
         Iterator<Map.Entry<String, JsonNode>> it = index.path("objects").properties().iterator();
         List<Map.Entry<String, String>> virtualCopies = new ArrayList<>();
@@ -122,42 +142,19 @@ public final class GameInstaller {
             if (virtual) virtualCopies.add(Map.entry(e.getKey(), rel));
         }
         ctx.downloader().downloadAll(objects, progress);
-        if (virtual) {
-            Path vdir = virtualAssetsDir(v.assetIndex.id);
-            for (Map.Entry<String, String> c : virtualCopies) {
-                Path dst = vdir.resolve(c.getKey());
-                if (!Files.exists(dst)) {
-                    Files.createDirectories(dst.getParent());
-                    Files.copy(assets.resolve("objects").resolve(c.getValue()), dst, StandardCopyOption.REPLACE_EXISTING);
-                }
+        if (!virtual) return new AssetFolders(assets, assets, null);
+        Path vdir = assets.resolve("virtual").resolve(v.assetIndex.id);
+        for (Map.Entry<String, String> c : virtualCopies) {
+            Path dst = vdir.resolve(c.getKey());
+            if (!Files.exists(dst)) {
+                Files.createDirectories(dst.getParent());
+                Files.copy(assets.resolve("objects").resolve(c.getValue()), dst, StandardCopyOption.REPLACE_EXISTING);
             }
         }
+        return new AssetFolders(assets, vdir, mapToResources ? vdir : null);
     }
 
-    public Path virtualAssetsDir(String indexId) {
-        return ctx.home().assets().resolve("virtual").resolve(indexId);
-    }
-
-    public boolean isVirtualAssets(VersionJson v) {
-        if (v.assetIndex == null) return false;
-        Path indexFile = ctx.home().assets().resolve("indexes").resolve(v.assetIndex.id + ".json");
-        try {
-            JsonNode index = Json.tree(indexFile);
-            return index.path("virtual").asBoolean(false) || index.path("map_to_resources").asBoolean(false);
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
-    public boolean isMapToResources(VersionJson v) {
-        if (v.assetIndex == null) return false;
-        try {
-            return Json.tree(ctx.home().assets().resolve("indexes").resolve(v.assetIndex.id + ".json"))
-                    .path("map_to_resources").asBoolean(false);
-        } catch (IOException e) {
-            return false;
-        }
-    }
+    private static final byte[] EMPTY_INDEX = "{\"objects\":{}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     void installLogging(VersionJson v) throws IOException {
         Path cfg = loggingConfig(v);

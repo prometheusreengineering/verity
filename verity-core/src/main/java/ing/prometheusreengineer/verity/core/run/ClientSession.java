@@ -10,6 +10,7 @@ import ing.prometheusreengineer.verity.core.display.ProcessSpec;
 import ing.prometheusreengineer.verity.core.display.Win32HiddenDesktop;
 import ing.prometheusreengineer.verity.core.hook.HookListener;
 import ing.prometheusreengineer.verity.core.hook.HookServer;
+import ing.prometheusreengineer.verity.core.install.GameInstaller;
 import ing.prometheusreengineer.verity.core.install.InstalledVersion;
 import ing.prometheusreengineer.verity.core.install.Installer;
 import ing.prometheusreengineer.verity.core.install.Libraries;
@@ -172,6 +173,9 @@ public final class ClientSession {
                 installer.context().downloader().downloadAll(downloads, progress());
             }
             InstalledVersion version = installer.install(target.minecraft(), target.loader(), loaderVersion, progress());
+            // Only launches need assets, and prepare jobs fill caches that don't hold them.
+            GameInstaller.AssetFolders assets = prepareOnly ? null
+                    : installer.game().assets(version.version(), profile.run.assets == Profile.Assets.FULL, progress());
             installDone();
             Path java = installer.context().java().javaFor(version, progress());
             if (Os.current() == Os.WINDOWS && display instanceof Win32HiddenDesktop && Win32HiddenDesktop.usesMesa(profile.display)) {
@@ -198,7 +202,7 @@ public final class ClientSession {
             launchPermits.acquire();
             try {
                 if (outcome.isDone()) return finish(Status.CANCELLED, "Cancelled", start);
-                Attempt a = launchAndSupervise(version, java);
+                Attempt a = launchAndSupervise(version, java, assets);
                 if (a.status() == Status.CRASHED && profile.test.retryNativeCrashes && !cancelled
                         && nativeFault(result.exitCode, crashes)) {
                     // Rare native faults on CI runners (Windows access violations, a SIGBUS loading a native library)
@@ -207,7 +211,7 @@ public final class ClientSession {
                     startNextAttempt();
                     listener.targetLog(target, "[verity] Native crash without a Minecraft crash report (" + first
                             + "); retrying once. The first attempt's logs are in attempt-1/");
-                    a = launchAndSupervise(version, java);
+                    a = launchAndSupervise(version, java, assets);
                     result.retriedAfter = first;
                     String note = a.status() == Status.PASSED ? " (passed on retry; the first attempt crashed natively: "
                             : " (on retry; the first attempt crashed natively: ";
@@ -288,12 +292,12 @@ public final class ClientSession {
         if (cancelled) next.complete("cancel");
     }
 
-    private Attempt launchAndSupervise(InstalledVersion version, Path java) throws Exception {
+    private Attempt launchAndSupervise(InstalledVersion version, Path java, GameInstaller.AssetFolders assets) throws Exception {
         launchedAt = System.currentTimeMillis();
         setStatus(Status.LAUNCHING, "Preparing instance");
         Rule.Environment env = Rule.Environment.current();
         List<Libraries.Resolved> libs = Libraries.resolve(version.version(), env, installer.context().home().libraries());
-        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance, profile, mods, version, libs, installer.game());
+        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance, profile, mods, version, libs, assets.resources());
         result.instanceDir = layout.root().toString();
 
         List<Path> classpath = new ArrayList<>();
@@ -318,13 +322,8 @@ public final class ClientSession {
             for (Path a : agents) jvmArgs.add("-javaagent:" + a.toAbsolutePath());
             jvmArgs.addAll(profile.jvm.args);
 
-            boolean virtualAssets = installer.game().isVirtualAssets(version.version());
-            Path assetsRoot = installer.context().home().assets();
-            Path gameAssets = virtualAssets && version.version().assetIndex != null
-                    ? installer.game().virtualAssetsDir(version.version().assetIndex.id) : assetsRoot;
-
             LaunchRequest req = new LaunchRequest(version, java, layout.gameDir(), layout.nativesDir(),
-                    installer.context().home().libraries(), assetsRoot, gameAssets, installer.game().loggingConfig(version.version()),
+                    installer.context().home().libraries(), assets.root(), assets.gameAssets(), installer.game().loggingConfig(version.version()),
                     classpath, account, profile.jvm.memoryMb, profile.display.width, profile.display.height,
                     jvmArgs, profile.game.args, sysProps);
             List<String> cmd = LaunchCommandBuilder.build(req, env);
