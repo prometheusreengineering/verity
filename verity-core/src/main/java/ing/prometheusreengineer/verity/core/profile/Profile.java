@@ -258,5 +258,29 @@ public class Profile {
         public boolean isolateHome = true;
         /** Skip (instead of run) targets where some enabled mod entry has no file for that version/loader. */
         public boolean onlyTargetsWithAllMods;
+        /**
+         * {@code full} downloads Minecraft's assets (sounds, languages other than English, and before 1.13 or so some
+         * textures) from Mojang. {@code none} gives the game an empty asset index instead: it starts without sounds or
+         * other languages, which is enough for most tests and saves downloading thousands of files per version.
+         */
+        public Assets assets = Assets.FULL;
+    }
+
+    public enum Assets {
+        FULL, NONE;
+
+        @com.fasterxml.jackson.annotation.JsonValue
+        public String id() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static Assets parse(String s) {
+            return switch (s.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "full" -> FULL;
+                case "none" -> NONE;
+                default -> throw new IllegalArgumentException("Unknown assets '" + s + "' (full or none)");
+            };
+        }
     }
 }

@@ -1,6 +1,5 @@
 package ing.prometheusreengineer.verity.core.launch;
 
-import ing.prometheusreengineer.verity.core.install.GameInstaller;
 import ing.prometheusreengineer.verity.core.install.InstalledVersion;
 import ing.prometheusreengineer.verity.core.install.Libraries;
 import ing.prometheusreengineer.verity.core.profile.Profile;
@@ -51,7 +50,7 @@ public final class InstancePreparer {
     }
 
     public static Layout prepare(Path instanceRoot, boolean fresh, Profile profile, List<Path> mods, InstalledVersion version,
-                                 List<Libraries.Resolved> libraries, GameInstaller game) throws IOException, ProfileException {
+                                 List<Libraries.Resolved> libraries, Path resources) throws IOException, ProfileException {
         Layout l = Layout.of(instanceRoot);
         if (fresh) FileUtil.deleteRecursively(instanceRoot);
         Files.createDirectories(l.gameDir());
@@ -78,9 +77,7 @@ public final class InstancePreparer {
         FileUtil.deleteRecursively(l.nativesDir());
         Natives.extract(libraries, l.nativesDir());
 
-        if (game.isMapToResources(version.version())) {
-            FileUtil.copyRecursively(game.virtualAssetsDir(version.version().assetIndex.id), l.gameDir().resolve("resources"));
-        }
+        if (resources != null) FileUtil.copyRecursively(resources, l.gameDir().resolve("resources"));
         return l;
     }
 

@@ -55,10 +55,8 @@ class ForgeInstallerTest {
         zip.closeEntry();
     }
 
-    @Test
-    void modernInstallerRunsClientProcessors() throws Exception {
-        InstallContext ctx = context();
-        TestVersions.install(ctx.home().versions(), "1.20.1");
+    /** A 1.20.1 Forge installer whose one client processor writes the patched client jar. */
+    Path forgeInstaller() throws IOException {
         Path installer = tmp.resolve("forge-installer.jar");
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(installer))) {
             put(zip, "install_profile.json", """
@@ -79,6 +77,45 @@ class ForgeInstallerTest {
             put(zip, "data/client.lzma", "patches".getBytes(StandardCharsets.UTF_8));
             put(zip, "maven/net/test/proc/1.0/proc-1.0.jar", processorJar());
         }
+        return installer;
+    }
+
+    @Test
+    void anInstallKeepsWhatItGeneratedAndRestoresItWithoutRunningAgain() throws Exception {
+        InstallContext ctx = context();
+        TestVersions.install(ctx.home().versions(), "1.20.1");
+        Path installer = forgeInstaller();
+        ForgeInstaller fi = new ForgeInstaller(ctx, new GameInstaller(ctx));
+        java.util.Set<Path> produced = new java.util.LinkedHashSet<>();
+        String id;
+        try (ZipFile zip = new ZipFile(installer.toFile())) {
+            id = fi.installModern(zip, installer, ForgeInstaller.readJson(zip, "install_profile.json"), "1.20.1", Progress.NONE, produced);
+        }
+        Path patched = ctx.home().libraries().resolve("net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-client.jar");
+        Path proc = ctx.home().libraries().resolve("net/test/proc/1.0/proc-1.0.jar");
+        assertThat(produced).contains(patched.toAbsolutePath().normalize(), proc);
+        produced.add(ctx.resolver().jsonPath(id));
+        Path kept = ctx.home().generated().resolve("forge-installer.jar");
+        fi.keep(kept, id, produced);
+        String content = Files.readString(patched);
+
+        // A CI cache holds only generated/: the rest of the home is gone.
+        Files.delete(patched);
+        Files.delete(proc);
+        Files.delete(ctx.resolver().jsonPath(id));
+
+        assertThat(fi.restore(kept)).isEqualTo(id);
+        assertThat(patched).hasContent(content);
+        assertThat(proc).exists();
+        assertThat(ctx.resolver().jsonPath(id)).exists();
+        assertThat(fi.restore(ctx.home().generated().resolve("other-installer.jar"))).isNull();
+    }
+
+    @Test
+    void modernInstallerRunsClientProcessors() throws Exception {
+        InstallContext ctx = context();
+        TestVersions.install(ctx.home().versions(), "1.20.1");
+        Path installer = forgeInstaller();
 
         ForgeInstaller fi = new ForgeInstaller(ctx, new GameInstaller(ctx));
         String id;

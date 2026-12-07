@@ -25,11 +25,16 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -59,11 +64,22 @@ public final class ForgeInstaller {
         // ranges overlap; a prefix keeps them from sharing a cached file and a lock.
         if (type == LoaderType.NEOFORGE) fileName = "neoforge-" + fileName;
         Path installer = ctx.home().installers().resolve(fileName);
+        // Written by earlier Verity versions, which kept nothing in generated().
         Path marker = ctx.home().installers().resolve(fileName + ".installed");
+        Path kept = ctx.home().generated().resolve(fileName);
         return ctx.locks().withLock("install-" + fileName, () -> {
             if (Files.isRegularFile(marker)) {
                 String id = Files.readString(marker).trim();
-                if (Files.isRegularFile(ctx.resolver().jsonPath(id))) return game.complete(id, progress);
+                if (Files.isRegularFile(ctx.resolver().jsonPath(id))) {
+                    game.ensureVanilla(mc, progress);
+                    return game.complete(id, progress);
+                }
+            }
+            String keptId = restore(kept);
+            if (keptId != null) {
+                // A cache holds only what was kept: vanilla's JSON and jar download again.
+                game.ensureVanilla(mc, progress);
+                return game.complete(keptId, progress);
             }
             game.ensureVanilla(mc, progress);
             // Some processors read vanilla's libraries (1.14.x's installertools needs the realms jar, and downloads it
@@ -79,20 +95,86 @@ public final class ForgeInstaller {
                 ctx.downloader().download(artifact);
             }
             String id;
+            Set<Path> produced = new LinkedHashSet<>();
             try (ZipFile zip = new ZipFile(installer.toFile())) {
                 JsonNode profile = readJson(zip, "install_profile.json");
-                if (profile.has("versionInfo")) id = installLegacy(zip, profile, mc);
-                else id = installModern(zip, installer, profile, mc, progress);
+                if (profile.has("versionInfo")) id = installLegacy(zip, profile, mc, produced);
+                else id = installModern(zip, installer, profile, mc, progress, produced);
             }
             InstalledVersion v = game.complete(id, progress);
-            Files.writeString(marker, id);
+            produced.add(ctx.resolver().jsonPath(id));
+            for (Libraries.Resolved r : Libraries.resolve(v.version(), Rule.Environment.current(), ctx.home().libraries())) {
+                if (r.localOnly()) produced.add(r.path());
+            }
+            keep(kept, id, produced);
             return v;
         });
+    }
+
+    // ---------------------------------------------------------------- generated files
+
+    private static final String KEPT_MARKER = ".installed";
+
+    /**
+     * Keeps a copy of {@code files} (those in the home) in {@code kept}, at their paths in the home, then marks the
+     * install done. Hard links where the file system allows, so nothing is stored twice.
+     */
+    void keep(Path kept, String id, Collection<Path> files) throws IOException {
+        Path root = ctx.home().root();
+        FileUtil.deleteRecursively(kept);
+        for (Path f : files) {
+            Path file = f.toAbsolutePath().normalize();
+            if (!file.startsWith(root.toAbsolutePath().normalize()) || !Files.isRegularFile(file)) continue;
+            // Forge's slim jars only feed its processors, which don't run again once the install is kept.
+            if (file.getFileName().toString().endsWith("-slim.jar")) continue;
+            link(kept.resolve(root.toAbsolutePath().normalize().relativize(file).toString()), file);
+        }
+        FileUtil.writeAtomically(kept.resolve(KEPT_MARKER), id.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Puts the files {@code kept} holds back where they belong in the home when they're missing (as after a CI cache
+     * restore, which holds only these). Returns the installed version's id, or null when nothing was kept.
+     */
+    String restore(Path kept) throws IOException {
+        Path marker = kept.resolve(KEPT_MARKER);
+        if (!Files.isRegularFile(marker)) return null;
+        String id = Files.readString(marker, StandardCharsets.UTF_8).trim();
+        List<Path> files;
+        try (Stream<Path> walk = Files.walk(kept)) {
+            files = walk.filter(Files::isRegularFile).filter(p -> !p.equals(marker)).toList();
+        }
+        Path root = ctx.home().root();
+        for (Path f : files) {
+            Path target = root.resolve(kept.relativize(f).toString());
+            if (!Files.isRegularFile(target)) link(target, f);
+        }
+        return Files.isRegularFile(ctx.resolver().jsonPath(id)) ? id : null;
+    }
+
+    /** Makes {@code link} the same file as {@code existing}: a hard link, or a copy where links don't work. */
+    static void link(Path link, Path existing) throws IOException {
+        Files.createDirectories(link.getParent());
+        Path tmp = link.resolveSibling(link.getFileName() + "." + java.util.UUID.randomUUID() + ".link");
+        try {
+            try {
+                Files.createLink(tmp, existing);
+            } catch (IOException | UnsupportedOperationException e) {
+                Files.copy(existing, tmp);
+            }
+            FileUtil.moveAtomically(tmp, link);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     // ---------------------------------------------------------------- legacy (1.7.10 – 1.12.2)
 
     String installLegacy(ZipFile zip, JsonNode profile, String mc) throws IOException {
+        return installLegacy(zip, profile, mc, new LinkedHashSet<>());
+    }
+
+    String installLegacy(ZipFile zip, JsonNode profile, String mc, Set<Path> produced) throws IOException {
         JsonNode install = profile.path("install");
         ObjectNode versionInfo = (ObjectNode) profile.path("versionInfo");
         String id = versionInfo.path("id").asText(install.path("target").asText());
@@ -104,6 +186,7 @@ public final class ForgeInstaller {
         if (filePath != null && path != null) {
             Path target = ctx.home().libraries().resolve(MavenCoordinate.parse(path).path());
             extractEntry(zip, filePath, target);
+            produced.add(target);
         }
         Path json = ctx.resolver().jsonPath(id);
         FileUtil.writeAtomically(json, Json.MAPPER.writeValueAsBytes(versionInfo));
@@ -113,12 +196,18 @@ public final class ForgeInstaller {
     // ---------------------------------------------------------------- modern (1.13+, NeoForge)
 
     String installModern(ZipFile zip, Path installerPath, JsonNode profile, String mc, Progress progress) throws Exception {
+        return installModern(zip, installerPath, profile, mc, progress, new LinkedHashSet<>());
+    }
+
+    /** Adds what the install generated to {@code produced}: files from the installer and the processors' outputs. */
+    String installModern(ZipFile zip, Path installerPath, JsonNode profile, String mc, Progress progress, Set<Path> produced)
+            throws Exception {
         String jsonEntry = profile.path("json").asText("/version.json");
         JsonNode versionNode = readJson(zip, stripSlash(jsonEntry));
         String id = profile.path("version").asText(versionNode.path("id").asText());
 
         // 1. Artifacts bundled in the installer (forge universal/client jars, etc.)
-        extractMaven(zip);
+        produced.addAll(extractMaven(zip));
 
         // 2. version JSON
         FileUtil.writeAtomically(ctx.resolver().jsonPath(id), Json.MAPPER.writeValueAsBytes(versionNode));
@@ -128,7 +217,9 @@ public final class ForgeInstaller {
         processorLibs.libraries = new ArrayList<>();
         for (JsonNode l : profile.path("libraries")) processorLibs.libraries.add(Json.MAPPER.treeToValue(l, Library.class));
         List<Downloader.Artifact> downloads = new ArrayList<>();
+        List<Path> profileLibraries = new ArrayList<>();
         for (Libraries.Resolved r : Libraries.resolve(processorLibs, Rule.Environment.current(), ctx.home().libraries())) {
+            profileLibraries.add(r.path().toAbsolutePath().normalize());
             if (!r.localOnly()) downloads.add(r.artifact());
         }
         progress.stage("Downloading installer libraries");
@@ -136,6 +227,10 @@ public final class ForgeInstaller {
 
         // 4. Processors
         JsonNode processors = profile.path("processors");
+        // The profile's libraries are the processors' tools, but also files the game finds by path in the libraries
+        // rather than through its version JSON (Forge 1.17+'s fmlcore and language providers): keep all but the tools.
+        Set<Path> tools = processorTools(processors);
+        for (Path l : profileLibraries) if (!tools.contains(l)) produced.add(l);
         if (processors.isArray() && !processors.isEmpty()) {
             Path work = Files.createTempDirectory(ctx.home().installers(), "work-");
             try {
@@ -163,11 +258,48 @@ public final class ForgeInstaller {
                     }
                     return null;
                 });
+                produced.addAll(processorFiles(processors, data, tools));
             } finally {
                 FileUtil.deleteRecursively(work);
             }
         }
         return id;
+    }
+
+    /** The processors' own jars and class paths, which only installing needs. */
+    Set<Path> processorTools(JsonNode processors) {
+        Set<Path> tools = new HashSet<>();
+        for (JsonNode p : processors) {
+            tools.add(artifactPath(p.path("jar").asText()).toAbsolutePath().normalize());
+            for (JsonNode c : p.path("classpath")) tools.add(artifactPath(c.asText()).toAbsolutePath().normalize());
+        }
+        return tools;
+    }
+
+    /**
+     * The library files the client processors read or wrote, except their tools: their outputs, and anything the game
+     * reads from the libraries by path rather than from its version JSON (Forge's patched client).
+     */
+    List<Path> processorFiles(JsonNode processors, Map<String, String> data, Set<Path> tools) throws IOException {
+        Path libs = ctx.home().libraries().toAbsolutePath().normalize();
+        List<String> candidates = new ArrayList<>(data.values());
+        for (JsonNode p : processors) {
+            if (!appliesToClient(p)) continue;
+            for (JsonNode a : p.path("args")) candidates.add(processArg(a.asText(), data));
+            var outs = p.path("outputs").properties().iterator();
+            while (outs.hasNext()) candidates.add(replaceTokens(outs.next().getKey(), data));
+        }
+        List<Path> files = new ArrayList<>();
+        for (String c : candidates) {
+            Path f;
+            try {
+                f = Path.of(c).toAbsolutePath().normalize();
+            } catch (java.nio.file.InvalidPathException e) {
+                continue;
+            }
+            if (f.startsWith(libs) && !tools.contains(f) && Files.isRegularFile(f)) files.add(f);
+        }
+        return files;
     }
 
     static boolean appliesToClient(JsonNode processor) {
@@ -336,7 +468,8 @@ public final class ForgeInstaller {
 
     // ---------------------------------------------------------------- zip helpers
 
-    void extractMaven(ZipFile zip) throws IOException {
+    List<Path> extractMaven(ZipFile zip) throws IOException {
+        List<Path> extracted = new ArrayList<>();
         Path libs = ctx.home().libraries();
         Enumeration<? extends ZipEntry> en = zip.entries();
         while (en.hasMoreElements()) {
@@ -344,6 +477,7 @@ public final class ForgeInstaller {
             if (e.isDirectory() || !e.getName().startsWith("maven/")) continue;
             Path target = libs.resolve(e.getName().substring("maven/".length())).normalize();
             if (!target.startsWith(libs)) continue;
+            extracted.add(target);
             if (matches(target, e)) continue;
             try {
                 extractEntry(zip, e.getName(), target);
@@ -353,6 +487,7 @@ public final class ForgeInstaller {
                 if (!matches(target, e)) throw ex;
             }
         }
+        return extracted;
     }
 
     private static boolean matches(Path target, ZipEntry e) throws IOException {

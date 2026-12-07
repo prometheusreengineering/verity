@@ -102,15 +102,14 @@ outputs:
     description: Plan mode. "true" when some caches are missing and the prepare matrix has jobs.
     value: ${{ steps.plan.outputs.has-prepare }}
 
-# Two caches per job: one shared by every OS and one for this OS, which together hold the whole Verity home except what
-# each run creates. They stay unchanged until the key rolls over, and the restore keys let a new one start from last
-# week's. They stop at the profile, because a cache started from another profile would keep its files forever. Paths are
-# relative because an absolute path doesn't match across OSes, which is why the home is in the
-# workspace. The libraries are matched by file type: the cache action passes a matched directory to tar whole, ignoring
-# exclusions in it, and the natives must stay out of the shared cache.
-# Left out because Verity rebuilds them for free: each loader version's copy of the client jar (versions/<id> with a
-# hyphen; vanilla releases have none), installer jars once their .installed marker exists, and Forge's -slim jars,
-# which only feed its installer. Together they were over a third of the shared cache.
+# Two caches per job: one shared by every OS and one for this OS. They hold only what can't be downloaded again or
+# takes long to make: what Forge and NeoForge installs generated (generated/, which Verity puts back into the
+# libraries), mods and metadata, and per OS the Java runtimes and tools. Minecraft's client jars, libraries and assets
+# come from Mojang's and the loaders' servers each time, which is faster than restoring them from a cache (on Windows,
+# most of a restore was writing tens of thousands of asset files) and lets each job download only its own targets'.
+# They stay unchanged until the key rolls over, and the restore keys let a new one start from last week's. They stop
+# at the profile, because a cache started from another profile would keep its files forever. Paths are relative
+# because an absolute path doesn't match across OSes, which is why the home is in the workspace.
 runs:
   using: composite
   steps:
@@ -145,7 +144,9 @@ runs:
         # Not hashFiles: Windows checks files out with CRLF, which would give each OS its own shared cache. A missing
         # profile is left for Verity to report.
         HASH=none
-        if [ -f "$PROFILE" ]; then HASH="$(tr -d '\r' < "$PROFILE" | sha256sum | cut -d' ' -f1)"; fi
+        # The layout number changes every key when the caches' paths change, so nothing takes a cache of another layout
+        # for its own (the planner would, going by its key).
+        if [ -f "$PROFILE" ]; then HASH="$({ echo "cache layout 3"; tr -d '\r' < "$PROFILE"; } | sha256sum | cut -d' ' -f1)"; fi
         # Selectors pick up new Minecraft releases without the profile changing, so the caches also roll over weekly.
         week="$(date -u +%G-W%V)"
         # A planned job's key already covers the profile, and names its group of targets.
@@ -172,24 +173,9 @@ runs:
         enableCrossOsArchive: true
         key: ${{ steps.key.outputs.shared }}
         path: |
-          .verity-home/assets
-          .verity-home/versions/*/*.json
-          .verity-home/versions/*/*.jar
-          .verity-home/versions/*/*.txt
-          !.verity-home/versions/*-*/*.jar
-          .verity-home/installers/*.installed
+          .verity-home/generated
           .verity-home/mods-cache
           .verity-home/meta-cache
-          .verity-home/libraries/**/*.jar
-          .verity-home/libraries/**/*.zip
-          .verity-home/libraries/**/*.txt
-          .verity-home/libraries/**/*.cache
-          .verity-home/libraries/**/*.json
-          .verity-home/libraries/**/*.lzma
-          .verity-home/libraries/**/*.srg
-          .verity-home/libraries/**/*.tsrg
-          !.verity-home/libraries/**/*natives-*
-          !.verity-home/libraries/**/*-slim.jar
 
     - name: Look for the OS cache
       id: lookup-os
@@ -202,7 +188,6 @@ runs:
           .verity-home/runtimes
           .verity-home/tools
           .verity-home/apt
-          .verity-home/libraries/**/*natives-*
 
     - name: Decide what to do
       id: state
@@ -240,24 +225,9 @@ runs:
         restore-keys: |
           verity-shared-${{ steps.key.outputs.hash }}-
         path: |
-          .verity-home/assets
-          .verity-home/versions/*/*.json
-          .verity-home/versions/*/*.jar
-          .verity-home/versions/*/*.txt
-          !.verity-home/versions/*-*/*.jar
-          .verity-home/installers/*.installed
+          .verity-home/generated
           .verity-home/mods-cache
           .verity-home/meta-cache
-          .verity-home/libraries/**/*.jar
-          .verity-home/libraries/**/*.zip
-          .verity-home/libraries/**/*.txt
-          .verity-home/libraries/**/*.cache
-          .verity-home/libraries/**/*.json
-          .verity-home/libraries/**/*.lzma
-          .verity-home/libraries/**/*.srg
-          .verity-home/libraries/**/*.tsrg
-          !.verity-home/libraries/**/*natives-*
-          !.verity-home/libraries/**/*-slim.jar
 
     - name: Restore the OS cache
       id: restore-os
@@ -271,7 +241,6 @@ runs:
           .verity-home/runtimes
           .verity-home/tools
           .verity-home/apt
-          .verity-home/libraries/**/*natives-*
 
     - name: Set up Java for Verity
       if: steps.state.outputs.skip != 'true'
@@ -465,24 +434,15 @@ runs:
     # A failed prepare saves nothing: an incomplete cache under this key would stay until the key rolls over. A plain
     # run saves too, for workflows with no prepare job, unless "only" or "shard" means it installed just part of the profile.
     # Exit code 1 is a failing test, which still installed everything.
-    #
-    # Nothing regenerates a library missing from the cache, because the installer's marker says it's already installed.
     # The outcome check matters: a skipped step's exit code is null, and null == '0' is true in an expression.
-    - name: Check the caches can hold every library
+    - name: Decide whether to save the caches
       id: save
       if: >-
         inputs.cache == 'true' && steps.run.outcome == 'success'
         && (steps.run.outputs.exit-code == '0' || (steps.key.outputs.mode == 'run' && steps.run.outputs.exit-code == '1'))
         && (steps.key.outputs.mode == 'prepare' || (inputs.only == '' && inputs.shard == '' && steps.key.outputs.targets == ''))
       shell: bash
-      run: |
-        missed="$(find .verity-home/libraries -type f ! -name '*natives-*' ! -name '*.jar' ! -name '*.zip' ! -name '*.txt' \
-          ! -name '*.cache' ! -name '*.json' ! -name '*.lzma' ! -name '*.srg' ! -name '*.tsrg')"
-        if [ -n "$missed" ]; then
-          echo "::warning::These libraries won't be cached, so clients that need them will fail: $missed"
-          exit 0
-        fi
-        echo "ok=true" >> "$GITHUB_OUTPUT"
+      run: echo "ok=true" >> "$GITHUB_OUTPUT"
 
     # If two OSes build the shared cache at once, the second save fails harmlessly: they hold the same files.
     - name: Save the shared cache
@@ -492,24 +452,9 @@ runs:
         enableCrossOsArchive: true
         key: ${{ steps.key.outputs.shared }}
         path: |
-          .verity-home/assets
-          .verity-home/versions/*/*.json
-          .verity-home/versions/*/*.jar
-          .verity-home/versions/*/*.txt
-          !.verity-home/versions/*-*/*.jar
-          .verity-home/installers/*.installed
+          .verity-home/generated
           .verity-home/mods-cache
           .verity-home/meta-cache
-          .verity-home/libraries/**/*.jar
-          .verity-home/libraries/**/*.zip
-          .verity-home/libraries/**/*.txt
-          .verity-home/libraries/**/*.cache
-          .verity-home/libraries/**/*.json
-          .verity-home/libraries/**/*.lzma
-          .verity-home/libraries/**/*.srg
-          .verity-home/libraries/**/*.tsrg
-          !.verity-home/libraries/**/*natives-*
-          !.verity-home/libraries/**/*-slim.jar
 
     - name: Save the OS cache
       if: steps.save.outputs.ok == 'true' && steps.restore-os.outputs.cache-hit != 'true'
@@ -520,7 +465,6 @@ runs:
           .verity-home/runtimes
           .verity-home/tools
           .verity-home/apt
-          .verity-home/libraries/**/*natives-*
 
     - name: Upload reports
       if: always() && steps.run.outcome != 'skipped'

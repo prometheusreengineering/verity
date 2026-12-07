@@ -78,7 +78,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
   "display": { "mode": "headless", "width": 854, "height": 480, "softwareGl": "auto" },
   "account": { "type": "offline", "username": "Verity" },
   "test":    { "startupTimeoutSec": 600, "timeoutSec": 900, "shutdownGraceSec": 10, "vanillaSmokeSec": 60, "smokeSec": 0 },
-  "run":     { "maxParallel": 0, "keepInstances": false, "isolateHome": true, "onlyTargetsWithAllMods": false }
+  "run":     { "maxParallel": 0, "keepInstances": false, "isolateHome": true, "onlyTargetsWithAllMods": false, "assets": "full" }
 }
 ```
 
@@ -103,6 +103,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `run.maxParallel` | Clients at once. `0` = automatic: half the CPU cores, limited by memory |
 | `run.keepInstances` | Keep worlds/configs between runs instead of starting each client fresh |
 | `run.isolateHome` | Point `user.home` and the per-user folders (`HOME` and `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME`, or `APPDATA`/`LOCALAPPDATA`) into the instance |
+| `run.assets` | `full` (default) downloads Minecraft's assets; `none` starts the game with an empty asset index: no sounds and no languages but English, and thousands fewer files to download per version |
 
 Every target is one client: `1.20.1-fabric` → `<home>/instances/<profile>/1.20.1-fabric/game` is its game directory.
 
