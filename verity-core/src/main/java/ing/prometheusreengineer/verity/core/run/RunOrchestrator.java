@@ -219,6 +219,8 @@ public final class RunOrchestrator {
         if (p.jvm.memoryMb < 512) throw new ProfileException("jvm.memoryMb must be at least 512");
         if (p.test.timeoutSec < 10 || p.test.startupTimeoutSec < 10) throw new ProfileException("Timeouts must be at least 10 seconds");
         if (p.display.width < 320 || p.display.height < 240) throw new ProfileException("Display size must be at least 320x240");
+        // Minecraft's own range: lower values are raised to 10, and 260 means unlimited.
+        if (p.display.maxFps < 10 || p.display.maxFps > 260) throw new ProfileException("display.maxFps must be 10 to 260 (260 = unlimited)");
     }
 
     /** Half the CPU cores, bounded by how many clients fit into ~75% of physical memory. */

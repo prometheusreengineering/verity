@@ -34,7 +34,6 @@ public final class InstancePreparer {
             "soundCategory_master:0.0",
             "soundCategory_music:0.0",
             "renderDistance:4",
-            "maxFps:30",
             "enableVsync:false",
             "fullscreen:false",
             "advancedItemTooltips:false",
@@ -72,7 +71,7 @@ public final class InstancePreparer {
             FileUtil.copyRecursively(from, target);
         }
 
-        seedOptions(l.gameDir().resolve("options.txt"));
+        seedOptions(l.gameDir().resolve("options.txt"), profile.display.maxFps);
 
         FileUtil.deleteRecursively(l.nativesDir());
         Natives.extract(libraries, l.nativesDir());
@@ -82,9 +81,11 @@ public final class InstancePreparer {
     }
 
     /** Adds Verity's defaults for keys the user's options.txt does not set. */
-    static void seedOptions(Path options) throws IOException {
+    static void seedOptions(Path options, int maxFps) throws IOException {
         List<String> lines = Files.exists(options) ? new ArrayList<>(Files.readAllLines(options, StandardCharsets.UTF_8)) : new ArrayList<>();
-        for (String def : DEFAULT_OPTIONS) {
+        List<String> defaults = new ArrayList<>(DEFAULT_OPTIONS);
+        defaults.add("maxFps:" + maxFps);
+        for (String def : defaults) {
             String key = def.substring(0, def.indexOf(':') + 1);
             if (lines.stream().noneMatch(l -> l.startsWith(key))) lines.add(def);
         }

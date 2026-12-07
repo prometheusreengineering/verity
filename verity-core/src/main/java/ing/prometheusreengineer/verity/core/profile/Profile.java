@@ -212,6 +212,11 @@ public class Profile {
          * (Xvfb always; Windows when no hardware driver).
          */
         public SoftwareGl softwareGl = SoftwareGl.AUTO;
+        /**
+         * The game's frame rate limit, unless the profile's own options.txt sets one. Software OpenGL draws on the CPU,
+         * so a lower limit leaves more of it to the other clients on the machine. 10 to 260 (unlimited).
+         */
+        public int maxFps = 30;
     }
 
     public static class Account {

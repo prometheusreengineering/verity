@@ -15,8 +15,20 @@ class InstancePreparerTest {
     void seedsOnlyMissingOptions() throws Exception {
         Path options = tmp.resolve("options.txt");
         Files.writeString(options, "renderDistance:12\nlang:en_us\n");
-        InstancePreparer.seedOptions(options);
+        InstancePreparer.seedOptions(options, 30);
         String s = Files.readString(options);
-        assertThat(s).contains("renderDistance:12").doesNotContain("renderDistance:4").contains("pauseOnLostFocus:false").contains("lang:en_us");
+        assertThat(s).contains("renderDistance:12").doesNotContain("renderDistance:4").contains("pauseOnLostFocus:false").contains("lang:en_us")
+                .contains("maxFps:30");
+    }
+
+    @Test
+    void theProfilesFrameRateLimitGivesWayToTheOptionsFile() throws Exception {
+        Path seeded = tmp.resolve("seeded.txt");
+        InstancePreparer.seedOptions(seeded, 10);
+        assertThat(Files.readAllLines(seeded)).contains("maxFps:10");
+        Path own = tmp.resolve("own.txt");
+        Files.writeString(own, "maxFps:60\n");
+        InstancePreparer.seedOptions(own, 10);
+        assertThat(Files.readAllLines(own)).contains("maxFps:60").doesNotContain("maxFps:10");
     }
 }
