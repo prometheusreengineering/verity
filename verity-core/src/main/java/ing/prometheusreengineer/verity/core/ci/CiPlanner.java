@@ -304,7 +304,7 @@ public final class CiPlanner {
         List<Shard> out = new ArrayList<>();
         for (List<Target> b : bins) {
             if (b.isEmpty()) continue;
-            out.add(new Shard(group, b, fixed + cost.runPhase(b, os, os.clients)));
+            out.add(new Shard(group, b, fixed + cost.download(b, os) + cost.runPhase(b, os, os.clients)));
         }
         return out;
     }

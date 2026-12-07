@@ -34,6 +34,9 @@ public final class CostModel {
     /** Effective cache restore rate in bytes per second, including unpacking. */
     private static final double[] RESTORE_RATE = {100e6, 60e6};
     private static final double[] SAVE_RATE = {80e6, 50e6};
+    /** Seconds to download a Minecraft version's client jar and libraries, and a loader's libraries, {Linux, Windows}. */
+    private static final double[] DOWNLOAD_VERSION = {8, 12};
+    private static final double[] DOWNLOAD_LOADER = {3, 5};
     /** Installs at once that aren't Forge processors (downloads, mostly). */
     private static final int INSTALL_CONCURRENCY = 8;
     /** Forge processors at once ({@code ForgeInstaller}'s limit). */
@@ -151,20 +154,34 @@ public final class CostModel {
         return bytes / RESTORE_RATE[os.ordinal()];
     }
 
+    /**
+     * Seconds a test job spends downloading what no cache holds for its own {@code targets}: each Minecraft version's
+     * client jar and libraries, and each loader's libraries. Installs run at once, so this is about the slowest of them.
+     */
+    public double download(List<Target> targets, CiOs os) {
+        Set<String> versions = new HashSet<>();
+        double total = 0;
+        double longest = 0;
+        for (Target t : targets) {
+            double d = t.loader() == LoaderType.VANILLA ? 0 : DOWNLOAD_LOADER[os.ordinal()];
+            if (versions.add(t.minecraft())) d += DOWNLOAD_VERSION[os.ordinal()];
+            total += d;
+            longest = Math.max(longest, d);
+        }
+        return Math.max(longest, total / INSTALL_CONCURRENCY);
+    }
+
     // ----------------------------------------------------------------------------------------------- sizes
 
     /**
-     * Estimated size of the shared cache (game files, libraries, installers) for {@code targets}. Rough: each Minecraft
-     * version's client jar and libraries, each processor-based install's generated jars, and one set of assets, which
-     * neighbouring versions mostly share. Fitted to the 127-target caches measured on 2026-11-07, and corrected by
-     * {@link #scaleSizes} from caches that exist.
+     * Estimated size of the shared cache for {@code targets}: what Forge and NeoForge installs generated (the patched and
+     * deobfuscated client jars of processor-based ones, the universal jar of legacy ones), plus metadata and mods.
+     * Corrected by {@link #scaleSizes} from caches that exist.
      */
     public long sharedBytes(List<Target> targets) {
-        Set<String> versions = new HashSet<>();
-        double bytes = 270 * MB;
+        double bytes = 20 * MB;
         for (Target t : targets) {
-            if (versions.add(t.minecraft())) bytes += 40 * MB;
-            bytes += processorBased(t) ? 50 * MB : t.loader() == LoaderType.FORGE ? 15 * MB : 7 * MB;
+            bytes += processorBased(t) ? 50 * MB : t.loader() == LoaderType.FORGE ? 5 * MB : 0;
         }
         return (long) (bytes * sizeScale);
     }

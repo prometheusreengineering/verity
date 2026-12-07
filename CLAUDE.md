@@ -30,9 +30,10 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   from `github.action_path`, so a pinned action never runs a CLI from a later, incompatible release. How to pick
   and cut major/minor/patch releases: `docs/releasing.md`.
 - `action.yml` caches: one shared across OSes plus one per OS, keyed by a line-ending-free profile hash (`hashFiles` sees
-  CRLF on Windows) and the week. Keep the cache's `path` lists identical everywhere, as they're part of its identity. A
-  matched directory goes to tar whole, ignoring exclusions in it, so libraries are matched by file type. The installer
-  marker means a missing generated library is never rebuilt, so add new library file types to the lists and the check.
+  CRLF on Windows) and the week. Keep the cache's `path` lists identical everywhere, as they're part of its identity,
+  and bump the "cache layout" number in the key when they change. They hold only what can't be downloaded again:
+  `generated/` (each Forge/NeoForge install's own files, kept by `ForgeInstaller` and put back into the libraries),
+  mods, metadata, and per OS the runtimes and tools. Client jars, libraries and assets download on every job.
   A skipped step's output is null, and `null == '0'` is true in an expression, so check `outcome` too.
 - Plan mode (`verity matrix`) gives each job a matrix entry that the action takes whole as `job`. Planned jobs key their
   caches by their cache group (`CiPlanner.key`: profile hash plus the group's target ids), not the profile. Groups are

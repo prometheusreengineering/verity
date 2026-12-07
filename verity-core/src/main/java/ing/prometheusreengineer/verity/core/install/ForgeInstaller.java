@@ -70,10 +70,17 @@ public final class ForgeInstaller {
         return ctx.locks().withLock("install-" + fileName, () -> {
             if (Files.isRegularFile(marker)) {
                 String id = Files.readString(marker).trim();
-                if (Files.isRegularFile(ctx.resolver().jsonPath(id))) return game.complete(id, progress);
+                if (Files.isRegularFile(ctx.resolver().jsonPath(id))) {
+                    game.ensureVanilla(mc, progress);
+                    return game.complete(id, progress);
+                }
             }
             String keptId = restore(kept);
-            if (keptId != null) return game.complete(keptId, progress);
+            if (keptId != null) {
+                // A cache holds only what was kept: vanilla's JSON and jar download again.
+                game.ensureVanilla(mc, progress);
+                return game.complete(keptId, progress);
+            }
             game.ensureVanilla(mc, progress);
             // Some processors read vanilla's libraries (1.14.x's installertools needs the realms jar, and downloads it
             // itself from a URL that no longer works when it's missing), so fetch them before the installer runs.
