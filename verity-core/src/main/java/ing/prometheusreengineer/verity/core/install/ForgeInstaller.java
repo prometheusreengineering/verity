@@ -217,17 +217,20 @@ public final class ForgeInstaller {
         processorLibs.libraries = new ArrayList<>();
         for (JsonNode l : profile.path("libraries")) processorLibs.libraries.add(Json.MAPPER.treeToValue(l, Library.class));
         List<Downloader.Artifact> downloads = new ArrayList<>();
-        Set<Path> downloaded = new HashSet<>();
+        List<Path> profileLibraries = new ArrayList<>();
         for (Libraries.Resolved r : Libraries.resolve(processorLibs, Rule.Environment.current(), ctx.home().libraries())) {
-            if (r.localOnly()) continue;
-            downloads.add(r.artifact());
-            downloaded.add(r.path().toAbsolutePath().normalize());
+            profileLibraries.add(r.path().toAbsolutePath().normalize());
+            if (!r.localOnly()) downloads.add(r.artifact());
         }
         progress.stage("Downloading installer libraries");
         ctx.downloader().downloadAll(downloads, progress);
 
         // 4. Processors
         JsonNode processors = profile.path("processors");
+        // The profile's libraries are the processors' tools, but also files the game finds by path in the libraries
+        // rather than through its version JSON (Forge 1.17+'s fmlcore and language providers): keep all but the tools.
+        Set<Path> tools = processorTools(processors);
+        for (Path l : profileLibraries) if (!tools.contains(l)) produced.add(l);
         if (processors.isArray() && !processors.isEmpty()) {
             Path work = Files.createTempDirectory(ctx.home().installers(), "work-");
             try {
@@ -255,7 +258,7 @@ public final class ForgeInstaller {
                     }
                     return null;
                 });
-                produced.addAll(processorFiles(processors, data, downloaded));
+                produced.addAll(processorFiles(processors, data, tools));
             } finally {
                 FileUtil.deleteRecursively(work);
             }
@@ -263,11 +266,21 @@ public final class ForgeInstaller {
         return id;
     }
 
+    /** The processors' own jars and class paths, which only installing needs. */
+    Set<Path> processorTools(JsonNode processors) {
+        Set<Path> tools = new HashSet<>();
+        for (JsonNode p : processors) {
+            tools.add(artifactPath(p.path("jar").asText()).toAbsolutePath().normalize());
+            for (JsonNode c : p.path("classpath")) tools.add(artifactPath(c.asText()).toAbsolutePath().normalize());
+        }
+        return tools;
+    }
+
     /**
-     * The library files the client processors read or wrote, except those downloaded for them: their outputs, and
-     * anything the game reads from the libraries by path rather than from its version JSON (Forge's patched client).
+     * The library files the client processors read or wrote, except their tools: their outputs, and anything the game
+     * reads from the libraries by path rather than from its version JSON (Forge's patched client).
      */
-    List<Path> processorFiles(JsonNode processors, Map<String, String> data, Set<Path> downloaded) throws IOException {
+    List<Path> processorFiles(JsonNode processors, Map<String, String> data, Set<Path> tools) throws IOException {
         Path libs = ctx.home().libraries().toAbsolutePath().normalize();
         List<String> candidates = new ArrayList<>(data.values());
         for (JsonNode p : processors) {
@@ -284,7 +297,7 @@ public final class ForgeInstaller {
             } catch (java.nio.file.InvalidPathException e) {
                 continue;
             }
-            if (f.startsWith(libs) && !downloaded.contains(f) && Files.isRegularFile(f)) files.add(f);
+            if (f.startsWith(libs) && !tools.contains(f) && Files.isRegularFile(f)) files.add(f);
         }
         return files;
     }
