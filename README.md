@@ -75,7 +75,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
   "files": [ { "from": "test-configs/essential.json", "to": "essential/config.json" } ],
   "jvm":     { "memoryMb": 2048, "args": ["-Dmymod.debug=true"] },
   "game":    { "args": [], "env": {} },
-  "display": { "mode": "headless", "width": 854, "height": 480, "softwareGl": "auto" },
+  "display": { "mode": "headless", "width": 854, "height": 480, "softwareGl": "auto", "maxFps": 30 },
   "account": { "type": "offline", "username": "Verity" },
   "test":    { "startupTimeoutSec": 600, "timeoutSec": 900, "shutdownGraceSec": 10, "vanillaSmokeSec": 60, "smokeSec": 0 },
   "run":     { "maxParallel": 0, "keepInstances": false, "isolateHome": true, "onlyTargetsWithAllMods": false, "assets": "full" }
@@ -87,6 +87,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `targets[].loaderVersion` | `recommended` (Forge promotion, newest stable Fabric/NeoForge), `latest`, or an exact version |
 | `targets[].select.minecraft` | Version range: `>=1.20`, `1.20.x`, `>=1.16 <1.21`, `~1.20.1`, `[1.8.9,1.12.2]`, `1.8.9 \|\| >=1.21`, `latest`, `*` |
 | `select.latestPatchOnly` / `limit` | Keep only the newest patch of each minor line, and/or the N newest versions |
+| `targets[].os` | Only on these OSes: `linux`, `windows`, `macos`. Empty (default) runs everywhere; a target several entries list runs on every OS any of them allows. Plan mode gives each OS only its own targets, e.g. every version on Linux and only the newest ones on Windows |
 | `select.modrinth` | Modrinth projects: keep only the (version, loader) pairs all of them publish files for |
 | `mods[].path` / `mods[].modrinth` | A local file/folder/glob, or a Modrinth project slug/id (exactly one per entry) |
 | `mods[].match` | `auto` (use jar metadata), `always`, `never` |
@@ -94,6 +95,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `mods[].version` / `channel` / `dependencies` | Modrinth only: pin a version, allow `beta`/`alpha` builds, install required dependencies (default on) |
 | `display.mode` | `headless` (invisible, real rendering) or `window` |
 | `display.softwareGl` | `auto`, `on`, `off`: Mesa llvmpipe instead of the GPU driver |
+| `display.maxFps` | Frame rate limit, 10 to 260 (unlimited), unless the profile's own `options.txt` sets one. Software OpenGL draws on the CPU, so a lower limit leaves more of it to the other clients |
 | `test.startupTimeoutSec` | The mod must connect through verity-api within this time |
 | `test.timeoutSec` | `Verity.finish()` must be called within this time |
 | `test.vanillaSmokeSec` | A vanilla client that never connects (no agent reports through verity-api) passes after running this long without crashing (0 = require the hook) |

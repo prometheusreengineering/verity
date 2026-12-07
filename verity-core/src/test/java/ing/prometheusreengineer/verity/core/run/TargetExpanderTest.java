@@ -111,4 +111,42 @@ class TargetExpanderTest {
         assertThat(t.get(2).matchesFilter("fabric")).isTrue();
         assertThat(t.get(0).matchesFilter("1.20.1")).isFalse();
     }
+
+    @Test
+    void targetsKeepTheOsesTheirEntriesAllow() throws Exception {
+        Profile p = new Profile();
+        Profile.TargetSpec linux = Profile.TargetSpec.of("1.8.9", LoaderType.FORGE);
+        linux.os = List.of("linux");
+        Profile.TargetSpec windowsToo = Profile.TargetSpec.of("1.12.2", LoaderType.FORGE);
+        windowsToo.os = List.of("linux");
+        Profile.TargetSpec windows = Profile.TargetSpec.of("1.12.2", LoaderType.FORGE);
+        windows.os = List.of("Windows");
+        Profile.TargetSpec anywhere = Profile.TargetSpec.of("1.20.1", LoaderType.FABRIC);
+        Profile.TargetSpec againLinux = Profile.TargetSpec.of("1.20.1", LoaderType.FABRIC);
+        againLinux.os = List.of("linux");
+        p.targets.addAll(List.of(linux, windowsToo, windows, anywhere, againLinux));
+
+        Map<Target, java.util.Set<ing.prometheusreengineer.verity.core.util.Os>> oses = expander.expandWithOses(p);
+        Map<String, java.util.Set<ing.prometheusreengineer.verity.core.util.Os>> byId = new java.util.HashMap<>();
+        oses.forEach((t, s) -> byId.put(t.id(), s));
+        assertThat(byId.get("1.8.9-forge")).containsExactly(ing.prometheusreengineer.verity.core.util.Os.LINUX);
+        // Two entries: either OS.
+        assertThat(byId.get("1.12.2-forge")).containsExactlyInAnyOrder(ing.prometheusreengineer.verity.core.util.Os.LINUX,
+                ing.prometheusreengineer.verity.core.util.Os.WINDOWS);
+        // An entry without a list allows every OS, whatever the others say.
+        assertThat(byId.get("1.20.1-fabric")).isEmpty();
+        assertThat(TargetExpander.runsOn(byId.get("1.8.9-forge"), ing.prometheusreengineer.verity.core.util.Os.WINDOWS)).isFalse();
+        assertThat(TargetExpander.runsOn(byId.get("1.20.1-fabric"), ing.prometheusreengineer.verity.core.util.Os.WINDOWS)).isTrue();
+        assertThat(expander.expand(p)).extracting(Target::id).containsExactly("1.8.9-forge", "1.12.2-forge", "1.20.1-fabric");
+    }
+
+    @Test
+    void anUnknownOsIsAProfileError() {
+        Profile p = new Profile();
+        Profile.TargetSpec t = Profile.TargetSpec.of("1.8.9", LoaderType.FORGE);
+        t.os = List.of("bsd");
+        p.targets.add(t);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> expander.expandWithOses(p))
+                .isInstanceOf(ing.prometheusreengineer.verity.core.profile.ProfileException.class).hasMessageContaining("bsd");
+    }
 }

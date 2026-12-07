@@ -17,6 +17,8 @@ import ing.prometheusreengineer.verity.core.run.RunOptions;
 import ing.prometheusreengineer.verity.core.run.RunOrchestrator;
 import ing.prometheusreengineer.verity.core.run.RunReport;
 import ing.prometheusreengineer.verity.core.run.Target;
+import ing.prometheusreengineer.verity.core.run.TargetExpander;
+import ing.prometheusreengineer.verity.core.util.Os;
 import ing.prometheusreengineer.verity.core.util.Json;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -29,6 +31,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -108,9 +111,20 @@ class MatrixCommand implements Callable<Integer> {
         InstallContext ctx = root.context();
         RunOptions o = new RunOptions();
         o.only = only;
-        List<Target> expanded = new RunOrchestrator(ctx).targets(p, o);
-        List<ModResolver.ModFile> mods;
         List<String> notes = new ArrayList<>();
+        List<Target> expanded = new ArrayList<>();
+        Map<String, Set<CiOs>> targetOses = new HashMap<>();
+        for (Map.Entry<Target, Set<Os>> e : new RunOrchestrator(ctx).targetsOnEveryOs(p, o).entrySet()) {
+            Set<CiOs> on = EnumSet.noneOf(CiOs.class);
+            for (CiOs os : osList) if (TargetExpander.runsOn(e.getValue(), os == CiOs.WINDOWS ? Os.WINDOWS : Os.LINUX)) on.add(os);
+            if (on.isEmpty()) {
+                notes.add(e.getKey().id() + " runs on none of the planned OSes.");
+                continue;
+            }
+            expanded.add(e.getKey());
+            if (on.size() < osList.size()) targetOses.put(e.getKey().id(), on);
+        }
+        List<ModResolver.ModFile> mods;
         try {
             mods = ModResolver.expand(p);
         } catch (ProfileException e) {
@@ -134,7 +148,7 @@ class MatrixCommand implements Callable<Integer> {
         readCaches(caches, existing, sizes);
         CiPlan result = CiPlanner.plan(runnable, skipped, cost, new CiPlanner.Options(osList, maxRunners, kneeSeconds,
                 maxGroups, (long) (budgetGb * 1e9), runners, profileHash != null ? profileHash : hash(profile),
-                week != null ? week : currentWeek(), existing, sizes));
+                week != null ? week : currentWeek(), existing, sizes, targetOses));
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("prepare", Map.of("include", result.prepare().stream().map(MatrixCommand::entry).toList()));

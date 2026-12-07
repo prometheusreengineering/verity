@@ -49,10 +49,25 @@ jobs:
         with:
           name: unit-test-reports-${{ matrix.os }}
           path: "**/build/reports/tests/"
+
+  # Only the jars, for the e2e jobs: the plan doesn't wait for the unit tests (about 2 minutes on Windows), which run
+  # alongside the games instead.
+  jars:
+    name: Build jars
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew :verity-cli:shadowJar :samples:testmod:shadowJar :samples:testagent:shadowJar --stacktrace
       - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: jars-${{ matrix.os }}
+          name: jars-ubuntu-latest
           path: |
             verity-cli/build/libs/verity-cli-*.jar
             samples/testmod/build/libs/verity-testmod-*.jar
@@ -62,7 +77,7 @@ jobs:
   # targets), split across runners by Verity's plan mode. Each cache group's prepare job fills its caches once a week.
   plan:
     name: Plan
-    needs: build
+    needs: jars
     if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.e2e) }}
     runs-on: ubuntu-latest
     # Only planning reads earlier runs' timings and the cache list. A job's permissions replace the workflow's.
@@ -100,7 +115,7 @@ jobs:
 
   prepare:
     name: ${{ matrix.name }}
-    needs: [build, plan]
+    needs: [jars, plan]
     if: ${{ !cancelled() && needs.plan.outputs.has-prepare == 'true' }}
     # The test jobs can still install what they need themselves.
     continue-on-error: true
@@ -134,9 +149,8 @@ jobs:
 
   e2e:
     name: ${{ matrix.name }}
-    needs: [build, plan, prepare]
-    # Runs after a skipped or failed prepare too, and even if only the Windows unit-test leg failed: it uses the jars
-    # built on Linux.
+    needs: [jars, plan, prepare]
+    # Runs after a skipped or failed prepare too. It doesn't wait for the unit tests, which fail the workflow on their own.
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     strategy:
       fail-fast: false

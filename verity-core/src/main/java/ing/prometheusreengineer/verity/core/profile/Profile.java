@@ -45,6 +45,11 @@ public class Profile {
         public String loaderVersion;
         public Selector select;
         public boolean enabled = true;
+        /**
+         * Only on these operating systems ({@code linux}, {@code windows}, {@code macos}); empty runs everywhere. A target
+         * several entries list runs on every OS any of them allows.
+         */
+        public List<String> os = new ArrayList<>();
 
         public static TargetSpec of(String mc, LoaderType loader) {
             TargetSpec t = new TargetSpec();
@@ -189,6 +194,16 @@ public class Profile {
         }
     }
 
+    /** An OS as {@link TargetSpec#os} names it: {@code linux}, {@code windows} or {@code macos} ({@code osx}, {@code mac}). */
+    public static ing.prometheusreengineer.verity.core.util.Os parseOs(String s) throws ProfileException {
+        return switch (s == null ? "" : s.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "linux" -> ing.prometheusreengineer.verity.core.util.Os.LINUX;
+            case "windows" -> ing.prometheusreengineer.verity.core.util.Os.WINDOWS;
+            case "macos", "osx", "mac" -> ing.prometheusreengineer.verity.core.util.Os.OSX;
+            default -> throw new ProfileException("Unknown OS '" + s + "' (linux, windows or macos)");
+        };
+    }
+
     public enum SoftwareGl {
         AUTO, ON, OFF;
 
@@ -212,6 +227,11 @@ public class Profile {
          * (Xvfb always; Windows when no hardware driver).
          */
         public SoftwareGl softwareGl = SoftwareGl.AUTO;
+        /**
+         * The game's frame rate limit, unless the profile's own options.txt sets one. Software OpenGL draws on the CPU,
+         * so a lower limit leaves more of it to the other clients on the machine. 10 to 260 (unlimited).
+         */
+        public int maxFps = 30;
     }
 
     public static class Account {
