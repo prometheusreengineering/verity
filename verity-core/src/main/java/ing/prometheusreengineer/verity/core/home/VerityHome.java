@@ -65,6 +65,15 @@ public final class VerityHome {
         return root.resolve("installers");
     }
 
+    /**
+     * What each Forge or NeoForge install generated (version JSON, processor outputs, files from its installer), kept
+     * per installer as a copy of their paths in the home. The rest of an install can be downloaded again, so this is
+     * all a cache has to hold.
+     */
+    public Path generated() {
+        return root.resolve("generated");
+    }
+
     public Path metaCache() {
         return root.resolve("meta-cache");
     }
