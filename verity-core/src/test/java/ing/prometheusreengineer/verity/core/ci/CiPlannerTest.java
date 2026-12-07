@@ -157,4 +157,25 @@ class CiPlannerTest {
         assertThat(cost.learnedFrom(CiOs.LINUX)).isTrue();
         assertThat(cost.run(t, CiOs.WINDOWS)).isEqualTo(CostModel.builtInRun(t, CiOs.WINDOWS));
     }
+
+    @Test
+    void targetsLimitedToLinuxGetNoWindowsJobs() {
+        List<Target> targets = many();
+        Map<String, Set<CiOs>> linuxOnly = new java.util.HashMap<>();
+        // Everything but the 26.x targets runs on Linux only: one Windows group at most.
+        for (Target t : targets) if (!t.minecraft().startsWith("26")) linuxOnly.put(t.id(), Set.of(CiOs.LINUX));
+        CiPlanner.Options o = new CiPlanner.Options(List.of(CiOs.LINUX, CiOs.WINDOWS), 20, 15, 6, 10_000_000_000L, Map.of(),
+                "profile", WEEK, Set.of(), Map.of(), linuxOnly);
+        CiPlan p = plan(targets, o);
+        List<String> windows = p.shards().stream().filter(j -> j.os() == CiOs.WINDOWS).flatMap(j -> j.targets().stream()).toList();
+        List<String> linux = p.shards().stream().filter(j -> j.os() == CiOs.LINUX).flatMap(j -> j.targets().stream()).toList();
+        assertThat(windows).containsExactlyInAnyOrderElementsOf(targets.stream().filter(t -> t.minecraft().startsWith("26"))
+                .map(Target::id).toList());
+        assertThat(linux).containsExactlyInAnyOrderElementsOf(targets.stream().map(Target::id).toList());
+        assertThat(p.prepare()).filteredOn(j -> j.os() == CiOs.WINDOWS)
+                .allMatch(j -> j.targets().stream().allMatch(id -> id.startsWith("26")));
+        // Windows' share of the runners goes to Linux: no idle Windows runners for Linux-only groups.
+        assertThat(p.summary().runners().get(CiOs.WINDOWS)).isLessThan(p.summary().runners().get(CiOs.LINUX));
+        assertThat(p.summary().runners().values().stream().mapToInt(Integer::intValue).sum()).isLessThanOrEqualTo(20);
+    }
 }

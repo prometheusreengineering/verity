@@ -27,9 +27,24 @@ import java.util.TreeMap;
  * one is clearly better.
  */
 public final class CiPlanner {
+    /** @param targetOses the OSes a target runs on, by target id; a target not listed runs on every OS */
     public record Options(List<CiOs> oses, int maxRunners, double kneeSeconds, int maxGroups, long budgetBytes,
                           Map<CiOs, String> runners, String profileHash, String week, Set<String> existingKeys,
-                          Map<String, Long> cacheSizes) {
+                          Map<String, Long> cacheSizes, Map<String, Set<CiOs>> targetOses) {
+        public Options(List<CiOs> oses, int maxRunners, double kneeSeconds, int maxGroups, long budgetBytes,
+                       Map<CiOs, String> runners, String profileHash, String week, Set<String> existingKeys,
+                       Map<String, Long> cacheSizes) {
+            this(oses, maxRunners, kneeSeconds, maxGroups, budgetBytes, runners, profileHash, week, existingKeys, cacheSizes,
+                    Map.of());
+        }
+    }
+
+    /** {@code group}'s targets that run on {@code os}. */
+    private List<Target> on(GroupDef group, CiOs os) {
+        return group.targets().stream().filter(t -> {
+            Set<CiOs> allowed = o.targetOses().get(t.id());
+            return allowed == null || allowed.isEmpty() || allowed.contains(os);
+        }).toList();
     }
 
     private final CostModel cost;
@@ -77,17 +92,22 @@ public final class CiPlanner {
         for (List<GroupDef> layout : layouts) {
             // Within the budget, unless even one group doesn't fit: then caches get evicted anyway, so go for speed.
             if (smallest <= o.budgetBytes() && storage(layout) > o.budgetBytes()) continue;
-            int g = layout.size();
+            // Each OS needs a runner for every group with targets on it.
+            int[] mins = new int[o.oses().size()];
+            for (int i = 0; i < mins.length; i++) mins[i] = groupsOn(layout, o.oses().get(i));
+            int minTotal = java.util.Arrays.stream(mins).sum();
             Map<CiOs, List<OsPlan>> byCount = new EnumMap<>(CiOs.class);
-            for (CiOs os : o.oses()) byCount.put(os, allocations(layout, os, o.maxRunners() - g * (o.oses().size() - 1)));
+            for (int i = 0; i < mins.length; i++) {
+                byCount.put(o.oses().get(i), allocations(layout, o.oses().get(i), o.maxRunners() - (minTotal - mins[i])));
+            }
             double prepare = prepareSeconds(layout);
-            for (int[] split : splits(g)) {
+            for (int[] split : splits(mins)) {
                 Map<CiOs, OsPlan> plans = new EnumMap<>(CiOs.class);
                 double wall = 0;
                 int runners = 0;
                 for (int i = 0; i < o.oses().size(); i++) {
                     CiOs os = o.oses().get(i);
-                    OsPlan p = byCount.get(os).get(split[i] - g);
+                    OsPlan p = byCount.get(os).get(split[i] - mins[i]);
                     plans.put(os, p);
                     wall = Math.max(wall, p.seconds());
                     runners += split[i];
@@ -200,7 +220,7 @@ public final class CiPlanner {
                     Long b = o.cacheSizes().get("verity-" + os.runnerOs + "-" + g.key());
                     if (b != null && seen.add(os + g.key())) {
                         actual += b;
-                        estimated += cost.osBytes(g.targets(), os);
+                        estimated += cost.osBytes(on(g, os), os);
                     }
                 }
             }
@@ -212,7 +232,7 @@ public final class CiPlanner {
         long total = 0;
         for (GroupDef g : layout) {
             total += cost.sharedBytes(g.targets());
-            for (CiOs os : o.oses()) total += cost.osBytes(g.targets(), os);
+            for (CiOs os : o.oses()) total += cost.osBytes(on(g, os), os);
         }
         return total;
     }
@@ -226,9 +246,9 @@ public final class CiPlanner {
         double max = 0;
         for (GroupDef g : layout) {
             for (CiOs os : o.oses()) {
-                if (cached(g, os)) continue;
-                long bytes = cost.sharedBytes(g.targets()) + cost.osBytes(g.targets(), os);
-                max = Math.max(max, cost.prepareJob(g.targets(), os, bytes));
+                if (cached(g, os) || on(g, os).isEmpty()) continue;
+                long bytes = cost.sharedBytes(g.targets()) + cost.osBytes(on(g, os), os);
+                max = Math.max(max, cost.prepareJob(on(g, os), os, bytes));
             }
         }
         return max;
@@ -236,33 +256,38 @@ public final class CiPlanner {
 
     // -------------------------------------------------------------------------------------------- allocation
 
-    /** Every way to give each OS at least {@code g} runners within the limit, as runner counts in {@code oses} order. */
-    private List<int[]> splits(int g) {
+    /** Every way to give each OS at least {@code mins} runners within the limit, as runner counts in {@code oses} order. */
+    private List<int[]> splits(int[] mins) {
         List<int[]> out = new ArrayList<>();
         if (o.oses().size() == 1) {
-            for (int n = g; n <= o.maxRunners(); n++) out.add(new int[] {n});
+            for (int n = mins[0]; n <= o.maxRunners(); n++) out.add(new int[] {n});
         } else {
-            for (int a = g; a <= o.maxRunners() - g; a++) {
-                for (int b = g; a + b <= o.maxRunners(); b++) out.add(new int[] {a, b});
+            for (int a = mins[0]; a <= o.maxRunners() - mins[1]; a++) {
+                for (int b = mins[1]; a + b <= o.maxRunners(); b++) out.add(new int[] {a, b});
             }
         }
         return out;
     }
 
+    /** How many of {@code layout}'s groups have targets on {@code os}. */
+    private int groupsOn(List<GroupDef> layout, CiOs os) {
+        return (int) layout.stream().filter(g -> !on(g, os).isEmpty()).count();
+    }
+
     /**
-     * The best split of one OS's work for every runner count from {@code layout.size()} to {@code max}: each count
-     * adds a runner to the group whose slowest shard is slowest.
+     * The best split of one OS's work for every runner count from one per group with targets on it to {@code max}:
+     * each count adds a runner to the group whose slowest shard is slowest.
      */
     private List<OsPlan> allocations(List<GroupDef> layout, CiOs os, int max) {
         int g = layout.size();
         int[] counts = new int[g];
         List<List<Shard>> shards = new ArrayList<>();
         for (int i = 0; i < g; i++) {
-            counts[i] = 1;
-            shards.add(lpt(layout.get(i), os, 1));
+            counts[i] = on(layout.get(i), os).isEmpty() ? 0 : 1;
+            shards.add(counts[i] == 0 ? List.of() : lpt(layout.get(i), os, 1));
         }
         List<OsPlan> out = new ArrayList<>();
-        for (int n = g; n <= max; n++) {
+        for (int n = groupsOn(layout, os); n <= max; n++) {
             List<Shard> all = new ArrayList<>();
             double wall = 0;
             int worst = 0;
@@ -272,7 +297,7 @@ public final class CiPlanner {
                 all.addAll(shards.get(i));
                 wall = Math.max(wall, s);
                 // A group can't use more runners than it has targets.
-                if (s > worstSeconds && counts[i] < layout.get(i).targets().size()) {
+                if (s > worstSeconds && counts[i] < on(layout.get(i), os).size()) {
                     worstSeconds = s;
                     worst = i;
                 }
@@ -288,7 +313,7 @@ public final class CiPlanner {
 
     /** Longest target first onto the least loaded shard; deterministic for the same targets. */
     private List<Shard> lpt(GroupDef group, CiOs os, int count) {
-        List<Target> sorted = new ArrayList<>(group.targets());
+        List<Target> sorted = new ArrayList<>(on(group, os));
         sorted.sort(Comparator.comparingDouble((Target t) -> -cost.run(t, os)).thenComparing(Target::id));
         List<List<Target>> bins = new ArrayList<>();
         double[] load = new double[count];
@@ -299,7 +324,7 @@ public final class CiPlanner {
             bins.get(min).add(t);
             load[min] += cost.run(t, os);
         }
-        long bytes = cost.sharedBytes(group.targets()) + cost.osBytes(group.targets(), os);
+        long bytes = cost.sharedBytes(group.targets()) + cost.osBytes(on(group, os), os);
         double fixed = cost.jobOverhead(os) + cost.restore(bytes, os);
         List<Shard> out = new ArrayList<>();
         for (List<Target> b : bins) {
@@ -320,12 +345,13 @@ public final class CiPlanner {
             Map<CiOs, Boolean> cached = new EnumMap<>(CiOs.class);
             long shared = cost.sharedBytes(g.targets());
             for (CiOs os : o.oses()) {
-                osBytes.put(os, cost.osBytes(g.targets(), os));
+                List<Target> here = on(g, os);
+                osBytes.put(os, cost.osBytes(here, os));
                 cached.put(os, cached(g, os));
-                if (!cached(g, os)) {
+                if (!cached(g, os) && !here.isEmpty()) {
                     prepareJobs.add(new CiPlan.Job("prepare", os, runner(os), g.index(), g.key(),
-                            os.runnerOs + "-g" + g.index() + "-prepare", ids(g.targets()), os.clients,
-                            cost.prepareJob(g.targets(), os, shared + osBytes.get(os))));
+                            os.runnerOs + "-g" + g.index() + "-prepare", ids(here), os.clients,
+                            cost.prepareJob(here, os, shared + osBytes.get(os))));
                 }
             }
             List<String> mcs = g.targets().stream().map(Target::minecraft).sorted(McVersion.COMPARATOR).toList();

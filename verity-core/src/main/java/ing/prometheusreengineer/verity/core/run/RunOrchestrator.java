@@ -14,6 +14,7 @@ import ing.prometheusreengineer.verity.core.profile.Profile;
 import ing.prometheusreengineer.verity.core.profile.ProfileException;
 import ing.prometheusreengineer.verity.core.report.Reports;
 import ing.prometheusreengineer.verity.core.util.FileUtil;
+import ing.prometheusreengineer.verity.core.util.Os;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 
@@ -51,11 +53,26 @@ public final class RunOrchestrator {
         return accounts;
     }
 
-    /** Expands targets and applies {@code options.only}. */
+    /** Expands targets and applies {@code options.only}, keeping those that run on this machine's OS. */
     public List<Target> targets(Profile profile, RunOptions options) throws IOException, ProfileException {
-        List<Target> all = new TargetExpander(TargetExpander.Catalog.of(ctx.meta(), new ModrinthResolver(ctx.modrinth()))).expand(profile);
+        Os here = Os.current();
+        List<Target> out = new ArrayList<>();
+        for (Map.Entry<Target, Set<Os>> e : targetsOnEveryOs(profile, options).entrySet()) {
+            if (TargetExpander.runsOn(e.getValue(), here)) out.add(e.getKey());
+        }
+        return out;
+    }
+
+    /** Expands targets and applies {@code options.only}, with the OSes each runs on (empty: every OS). */
+    public Map<Target, Set<Os>> targetsOnEveryOs(Profile profile, RunOptions options) throws IOException, ProfileException {
+        Map<Target, Set<Os>> all = new TargetExpander(TargetExpander.Catalog.of(ctx.meta(), new ModrinthResolver(ctx.modrinth())))
+                .expandWithOses(profile);
         if (options.only == null || options.only.isEmpty()) return all;
-        return all.stream().filter(t -> options.only.stream().anyMatch(t::matchesFilter)).toList();
+        Map<Target, Set<Os>> out = new LinkedHashMap<>();
+        all.forEach((t, oses) -> {
+            if (options.only.stream().anyMatch(t::matchesFilter)) out.put(t, oses);
+        });
+        return out;
     }
 
     /**
@@ -218,6 +235,7 @@ public final class RunOrchestrator {
         if (p.name == null || p.name.isBlank()) throw new ProfileException("Profile needs a name");
         if (p.jvm.memoryMb < 512) throw new ProfileException("jvm.memoryMb must be at least 512");
         if (p.test.timeoutSec < 10 || p.test.startupTimeoutSec < 10) throw new ProfileException("Timeouts must be at least 10 seconds");
+        for (Profile.TargetSpec t : p.targets) if (t.os != null) for (String os : t.os) Profile.parseOs(os);
         if (p.display.width < 320 || p.display.height < 240) throw new ProfileException("Display size must be at least 320x240");
         // Minecraft's own range: lower values are raised to 10, and 260 means unlimited.
         if (p.display.maxFps < 10 || p.display.maxFps > 260) throw new ProfileException("display.maxFps must be 10 to 260 (260 = unlimited)");

@@ -5,6 +5,7 @@ import ing.prometheusreengineer.verity.core.meta.MetaService;
 import ing.prometheusreengineer.verity.core.profile.Profile;
 import ing.prometheusreengineer.verity.core.profile.ProfileException;
 import ing.prometheusreengineer.verity.core.util.McVersion;
+import ing.prometheusreengineer.verity.core.util.Os;
 import ing.prometheusreengineer.verity.core.util.VersionPredicate;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -60,21 +61,46 @@ public final class TargetExpander {
     }
 
     public List<Target> expand(Profile profile) throws IOException, ProfileException {
+        return new ArrayList<>(expandWithOses(profile).keySet());
+    }
+
+    /**
+     * Every target with the operating systems it runs on ({@link Profile.TargetSpec#os}); an empty set means every OS.
+     */
+    public Map<Target, Set<Os>> expandWithOses(Profile profile) throws IOException, ProfileException {
         Map<String, Target> out = new LinkedHashMap<>();
+        Map<String, Set<Os>> oses = new java.util.HashMap<>();
         for (Profile.TargetSpec spec : profile.targets) {
             if (!spec.enabled) continue;
+            Set<Os> allowed = java.util.EnumSet.noneOf(Os.class);
+            if (spec.os != null) for (String s : spec.os) allowed.add(Profile.parseOs(s));
+            List<Target> ts = new ArrayList<>();
             if (spec.select != null) {
-                for (Target t : select(spec.select, channels(profile))) out.putIfAbsent(t.id(), t);
+                ts.addAll(select(spec.select, channels(profile)));
             } else {
                 if (spec.minecraft == null || spec.minecraft.isBlank()) throw new ProfileException("Target without a Minecraft version: " + spec);
                 LoaderType loader = spec.loader == null ? LoaderType.VANILLA : spec.loader;
                 String mc = spec.minecraft.trim();
                 if (mc.equalsIgnoreCase("latest")) mc = latestFor(loader);
-                Target t = new Target(mc, loader, loader == LoaderType.VANILLA ? null : spec.loaderVersion);
+                ts.add(new Target(mc, loader, loader == LoaderType.VANILLA ? null : spec.loaderVersion));
+            }
+            for (Target t : ts) {
                 out.putIfAbsent(t.id(), t);
+                Set<Os> before = oses.get(t.id());
+                // Empty means everywhere, so it absorbs any list.
+                if (before == null) oses.put(t.id(), java.util.EnumSet.copyOf(allowed));
+                else if (before.isEmpty() || allowed.isEmpty()) before.clear();
+                else before.addAll(allowed);
             }
         }
-        return new ArrayList<>(out.values());
+        Map<Target, Set<Os>> result = new LinkedHashMap<>();
+        for (Target t : out.values()) result.put(t, oses.get(t.id()));
+        return result;
+    }
+
+    /** Whether a target {@link #expandWithOses} gave {@code oses} runs on {@code os}. */
+    public static boolean runsOn(Set<Os> oses, Os os) {
+        return oses == null || oses.isEmpty() || oses.contains(os);
     }
 
     private String latestFor(LoaderType loader) throws IOException, ProfileException {

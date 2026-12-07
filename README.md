@@ -87,6 +87,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `targets[].loaderVersion` | `recommended` (Forge promotion, newest stable Fabric/NeoForge), `latest`, or an exact version |
 | `targets[].select.minecraft` | Version range: `>=1.20`, `1.20.x`, `>=1.16 <1.21`, `~1.20.1`, `[1.8.9,1.12.2]`, `1.8.9 \|\| >=1.21`, `latest`, `*` |
 | `select.latestPatchOnly` / `limit` | Keep only the newest patch of each minor line, and/or the N newest versions |
+| `targets[].os` | Only on these OSes: `linux`, `windows`, `macos`. Empty (default) runs everywhere; a target several entries list runs on every OS any of them allows. Plan mode gives each OS only its own targets, e.g. every version on Linux and only the newest ones on Windows |
 | `select.modrinth` | Modrinth projects: keep only the (version, loader) pairs all of them publish files for |
 | `mods[].path` / `mods[].modrinth` | A local file/folder/glob, or a Modrinth project slug/id (exactly one per entry) |
 | `mods[].match` | `auto` (use jar metadata), `always`, `never` |
