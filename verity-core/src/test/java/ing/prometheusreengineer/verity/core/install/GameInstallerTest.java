@@ -42,6 +42,32 @@ class GameInstallerTest {
     }
 
     @Test
+    void targetsSharingAnIndexCanSetItUpAtOnce() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            VerityHome home = new VerityHome(tmp.resolve("home" + round)).ensureCreated();
+            GameInstaller game = new GameInstaller(new InstallContext(home, new GlobalSettings(), new Http()));
+            VersionJson v = new VersionJson();
+            v.assetIndex = new VersionJson.AssetIndexRef();
+            v.assetIndex.id = "1.14";
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+            try {
+                var start = new java.util.concurrent.CountDownLatch(1);
+                java.util.List<java.util.concurrent.Future<GameInstaller.AssetFolders>> all = new java.util.ArrayList<>();
+                for (int i = 0; i < 8; i++) {
+                    all.add(pool.submit(() -> {
+                        start.await();
+                        return game.assets(v, false, Progress.NONE);
+                    }));
+                }
+                start.countDown();
+                for (var f : all) assertThat(f.get().root()).isEqualTo(home.assets().resolve("none"));
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    @Test
     void aVersionWithoutAnIndexUsesTheAssetsFolder() throws Exception {
         VerityHome home = new VerityHome(tmp.resolve("home")).ensureCreated();
         GameInstaller game = new GameInstaller(new InstallContext(home, new GlobalSettings(), new Http()));

@@ -119,7 +119,17 @@ public final class GameInstaller {
         if (!full) {
             Path root = assets.resolve("none");
             Path index = root.resolve("indexes").resolve(v.assetIndex.id + ".json");
-            if (!Files.isRegularFile(index)) FileUtil.writeAtomically(index, EMPTY_INDEX);
+            // Targets sharing an index set up at once, and Windows won't move a file over one being replaced.
+            try {
+                ctx.locks().withLock("assets-none-" + v.assetIndex.id, () -> {
+                    if (!Files.isRegularFile(index)) FileUtil.writeAtomically(index, EMPTY_INDEX);
+                    return null;
+                });
+            } catch (IOException | RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
             return new AssetFolders(root, root, null);
         }
         progress.stage("Downloading assets (" + v.assetIndex.id + ")");
