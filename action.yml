@@ -146,7 +146,7 @@ runs:
         HASH=none
         # The layout number changes every key when the caches' paths change, so nothing takes a cache of another layout
         # for its own (the planner would, going by its key).
-        if [ -f "$PROFILE" ]; then HASH="$({ echo "cache layout 2"; tr -d '\r' < "$PROFILE"; } | sha256sum | cut -d' ' -f1)"; fi
+        if [ -f "$PROFILE" ]; then HASH="$({ echo "cache layout 3"; tr -d '\r' < "$PROFILE"; } | sha256sum | cut -d' ' -f1)"; fi
         # Selectors pick up new Minecraft releases without the profile changing, so the caches also roll over weekly.
         week="$(date -u +%G-W%V)"
         # A planned job's key already covers the profile, and names its group of targets.
