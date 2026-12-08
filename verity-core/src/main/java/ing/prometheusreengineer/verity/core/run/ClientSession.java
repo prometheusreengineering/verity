@@ -297,7 +297,8 @@ public final class ClientSession {
         setStatus(Status.LAUNCHING, "Preparing instance");
         Rule.Environment env = Rule.Environment.current();
         List<Libraries.Resolved> libs = Libraries.resolve(version.version(), env, installer.context().home().libraries());
-        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance, profile, mods, version, libs, assets.resources());
+        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance, profile, target.loader(),
+                target.minecraft(), mods, version, libs, assets.resources());
         result.instanceDir = layout.root().toString();
 
         List<Path> classpath = new ArrayList<>();

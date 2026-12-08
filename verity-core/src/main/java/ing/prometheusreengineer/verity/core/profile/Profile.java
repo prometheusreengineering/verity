@@ -160,6 +160,10 @@ public class Profile {
     public static class FileEntry {
         public String from;
         public String to;
+        /** Optional rule: only targets with these loaders. */
+        public List<LoaderType> loaders = new ArrayList<>();
+        /** Optional rule: only these Minecraft versions (a range, as in {@code mods[].minecraft}). */
+        public String minecraft;
     }
 
     public static class Jvm {
