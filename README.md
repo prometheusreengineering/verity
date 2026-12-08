@@ -72,7 +72,10 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
     { "path": "deps/old-lib.jar", "loaders": ["forge"], "minecraft": "<=1.12.2" },  // manual rule
     { "modrinth": "essential" }                          // Modrinth: right file per target, plus required deps
   ],
-  "files": [ { "from": "test-configs/essential.json", "to": "essential/config.json" } ],
+  "files": [
+    { "from": "test-configs/essential.json", "to": "essential/config.json" },
+    { "from": "deps/fabric-cache/", "to": ".", "loaders": ["fabric"] }   // only into Fabric games
+  ],
   "jvm":     { "memoryMb": 2048, "args": ["-Dmymod.debug=true"] },
   "game":    { "args": [], "env": {} },
   "display": { "mode": "headless", "width": 854, "height": 480, "softwareGl": "auto", "maxFps": 30 },
@@ -92,6 +95,8 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `mods[].path` / `mods[].modrinth` | A local file/folder/glob, or a Modrinth project slug/id (exactly one per entry) |
 | `mods[].match` | `auto` (use jar metadata), `always`, `never` |
 | `mods[].agent` | Attach the jar with `-javaagent` instead of putting it in the mods folder: it goes to every target its `loaders`/`minecraft` rules allow, vanilla included. Local jars only |
+| `files[].from` / `to` | A file or folder, copied to `to` in the game folder (`.` is the folder itself; default: its name) before every launch |
+| `files[].loaders` / `minecraft` | Only into games of these loaders and Minecraft versions (a range, as for `mods[]`). Without them, a file goes to every game |
 | `mods[].version` / `channel` / `dependencies` | Modrinth only: pin a version, allow `beta`/`alpha` builds, install required dependencies (default on) |
 | `display.mode` | `headless` (invisible, real rendering) or `window` |
 | `display.softwareGl` | `auto`, `on`, `off`: Mesa llvmpipe instead of the GPU driver |

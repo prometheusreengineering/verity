@@ -23,7 +23,7 @@ class ProfileStoreTest {
                   "targets": [ {"minecraft":"1.8.9","loader":"forge","loaderVersion":"recommended"},
                                {"select":{"minecraft":">=1.20","latestPatchOnly":true,"loaders":["fabric","neoforge"]}} ],
                   "mods": [ {"path":"build/libs/*.jar"}, {"path":"deps/","match":"auto"}, {"path":"x.jar","loaders":["forge"],"minecraft":"<=1.12.2"} ],
-                  "files": [ {"from":"cfg/options.txt","to":"options.txt"} ],
+                  "files": [ {"from":"cfg/options.txt","to":"options.txt"}, {"from":"seed","to":".","loaders":["fabric"],"minecraft":">=1.20"} ],
                   "jvm": {"memoryMb":3072,"args":["-Dfoo=bar"]},
                   "display": {"mode":"headless","width":854,"height":480,"softwareGl":"auto"},
                   "account": {"type":"offline","username":"Tester"},
@@ -34,6 +34,9 @@ class ProfileStoreTest {
         assertThat(p.targets.get(0).loader).isEqualTo(LoaderType.FORGE);
         assertThat(p.targets.get(1).select.loaders).containsExactly(LoaderType.FABRIC, LoaderType.NEOFORGE);
         assertThat(p.mods.get(2).hasRules()).isTrue();
+        assertThat(p.files.get(0).loaders).isEmpty();
+        assertThat(p.files.get(1).loaders).containsExactly(LoaderType.FABRIC);
+        assertThat(p.files.get(1).minecraft).isEqualTo(">=1.20");
         assertThat(p.jvm.memoryMb).isEqualTo(3072);
         assertThat(p.display.mode).isEqualTo(Profile.DisplayMode.HEADLESS);
         assertThat(p.run.maxParallel).isEqualTo(3);

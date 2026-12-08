@@ -2,9 +2,11 @@ package ing.prometheusreengineer.verity.core.launch;
 
 import ing.prometheusreengineer.verity.core.install.InstalledVersion;
 import ing.prometheusreengineer.verity.core.install.Libraries;
+import ing.prometheusreengineer.verity.core.meta.LoaderType;
 import ing.prometheusreengineer.verity.core.profile.Profile;
 import ing.prometheusreengineer.verity.core.profile.ProfileException;
 import ing.prometheusreengineer.verity.core.util.FileUtil;
+import ing.prometheusreengineer.verity.core.util.VersionPredicate;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,8 +50,9 @@ public final class InstancePreparer {
     private InstancePreparer() {
     }
 
-    public static Layout prepare(Path instanceRoot, boolean fresh, Profile profile, List<Path> mods, InstalledVersion version,
-                                 List<Libraries.Resolved> libraries, Path resources) throws IOException, ProfileException {
+    public static Layout prepare(Path instanceRoot, boolean fresh, Profile profile, LoaderType loader, String minecraft,
+                                 List<Path> mods, InstalledVersion version, List<Libraries.Resolved> libraries, Path resources)
+            throws IOException, ProfileException {
         Layout l = Layout.of(instanceRoot);
         if (fresh) FileUtil.deleteRecursively(instanceRoot);
         Files.createDirectories(l.gameDir());
@@ -62,7 +65,7 @@ public final class InstancePreparer {
         for (Path mod : mods) Files.copy(mod, modsDir.resolve(mod.getFileName()), StandardCopyOption.REPLACE_EXISTING);
 
         for (Profile.FileEntry f : profile.files) {
-            if (f.from == null || f.from.isBlank()) continue;
+            if (f.from == null || f.from.isBlank() || !applies(f, loader, minecraft)) continue;
             Path from = profile.baseDir().resolve(f.from).normalize();
             if (!Files.exists(from)) throw new ProfileException("Extra file not found: " + from);
             String to = f.to == null || f.to.isBlank() ? from.getFileName().toString() : f.to;
@@ -78,6 +81,12 @@ public final class InstancePreparer {
 
         if (resources != null) FileUtil.copyRecursively(resources, l.gameDir().resolve("resources"));
         return l;
+    }
+
+    /** Whether a {@code files} entry's rules (none means every target) let it into a game of this loader and version. */
+    static boolean applies(Profile.FileEntry f, LoaderType loader, String minecraft) {
+        if (f.loaders != null && !f.loaders.isEmpty() && !f.loaders.contains(loader)) return false;
+        return f.minecraft == null || f.minecraft.isBlank() || VersionPredicate.parse(f.minecraft).test(minecraft);
     }
 
     /** Adds Verity's defaults for keys the user's options.txt does not set. */
