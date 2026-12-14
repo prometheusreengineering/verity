@@ -74,6 +74,12 @@ inputs:
     description: Extra arguments for "verity run".
     required: false
     default: ""
+  java-options:
+    description: >-
+      JVM options for the Verity CLI itself, not the games (e.g. a coverage agent: -javaagent:jacocoagent.jar=...).
+      Split on spaces.
+    required: false
+    default: ""
   defender:
     description: >-
       Windows only. "off" turns off Defender's real-time scanning for the rest of the job, which makes restoring the
@@ -337,6 +343,7 @@ runs:
         KNEE: ${{ inputs.knee-seconds }}
         ONLY: ${{ inputs.only }}
         EXTRA: ${{ inputs.args }}
+        JAVA_OPTIONS: ${{ inputs.java-options }}
         JAR: ${{ steps.jar.outputs.path }}
         WEEK: ${{ steps.key.outputs.week }}
         PROFILE_HASH: ${{ steps.key.outputs.profile-hash }}
@@ -365,7 +372,7 @@ runs:
           --profile-hash "$PROFILE_HASH" --history "$dir/history" --caches "$dir/caches.jsonl")
         [ -n "$ONLY" ] && args+=(--only "$ONLY")
         # shellcheck disable=SC2086
-        java -jar "$JAR" "${args[@]}" $EXTRA > "$dir/plan.json"
+        java $JAVA_OPTIONS -jar "$JAR" "${args[@]}" $EXTRA > "$dir/plan.json"
         {
           echo "prepare=$(jq -c '.prepare' "$dir/plan.json")"
           echo "shards=$(jq -c '.shards' "$dir/plan.json")"
@@ -390,6 +397,7 @@ runs:
         PARALLEL: ${{ steps.key.outputs.parallel }}
         REPORT_DIR: ${{ inputs.report-dir }}
         EXTRA: ${{ inputs.args }}
+        JAVA_OPTIONS: ${{ inputs.java-options }}
         JAR: ${{ steps.jar.outputs.path }}
       run: |
         report="$(mkdir -p "$REPORT_DIR" && cd "$REPORT_DIR" && pwd)"
@@ -417,7 +425,7 @@ runs:
         [ -n "$PARALLEL" ] && args+=(--parallel "$PARALLEL")
         set +e
         # shellcheck disable=SC2086
-        java -jar "$JAR" "${args[@]}" $EXTRA
+        java $JAVA_OPTIONS -jar "$JAR" "${args[@]}" $EXTRA
         code=$?
         set -e
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
