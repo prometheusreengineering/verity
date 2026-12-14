@@ -19,8 +19,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -35,7 +37,7 @@ jobs:
           cp verity-cli/build/libs/verity-cli-*-all.jar dist/verity-cli.jar
           cp verity-api/build/libs/verity-api-"$version"*.jar dist/
       - if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}
           path: dist/*
@@ -49,13 +51,15 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: prometheusreengineering/maven
           ssh-key: ${{ secrets.MAVEN_REPO_DEPLOY_KEY }}
@@ -89,10 +93,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           merge-multiple: true
@@ -104,10 +109,17 @@ jobs:
         run: |
           newest="$(git tag --list 'v*.*.*' | grep -v -- - | sort -V | tail -n 1)"
           echo "make=$([ "$newest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      # .github/release-notes/<tag>.md, as in the other Prometheus repositories; GitHub's generated notes without one.
+      - name: Find the release notes
+        id: notes
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then echo "path=$notes" >> "$GITHUB_OUTPUT"; fi
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: ${{ steps.notes.outputs.path == '' }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ steps.latest.outputs.make }}
       # Actions users pin @v1; the action then runs the newest v1.x.y CLI. Pre-releases (v1.1.0-rc1) don't move it.
