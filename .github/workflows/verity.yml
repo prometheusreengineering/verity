@@ -1,0 +1,402 @@
+name: Verity
+
+# Builds Verity and runs its unit tests on Linux and Windows, then its own end-to-end matrix: the sample mod
+# (samples/testmod/verity.json, the newest patch of every minor version, vanilla and each loader) through this
+# checkout's action and CLI, split across runners by plan mode. all-targets.yml runs every version, cold, nightly.
+#
+# Coverage merges the unit tests on both OSes with the CLI as the e2e jobs ran it (a JaCoCo agent on the CLI only,
+# through the action's java-options; the games get none). Results reach the pull request through pr-report.yml, which
+# posts the Tests, Games and Coverage check runs from this run's artifacts: this workflow itself only reads.
+
+on:
+  push:
+    # Not tags: release.yml covers them, and a tag's cache can't be restored by anything else.
+    branches: [main]
+    # The same list in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and
+    # jsonproxy, plus docs/ and the workflows that don't affect this one.
+    paths-ignore: &unaffected
+      # Nothing the build, tests or e2e run read: docs, git and GitHub settings, and local development setup (IntelliJ,
+      # Nix, direnv). Not .gitattributes, which changes the checkout's line endings.
+      - "**.md"
+      - LICENSE
+      - "**/.gitignore"
+      - .github/ISSUE_TEMPLATE/**
+      - .idea/**
+      - .run/**
+      - flake.nix
+      - flake.lock
+      - .envrc
+      - docs/**
+      - .github/workflows/all-targets.yml
+      - .github/workflows/release.yml
+  pull_request:
+    paths-ignore: *unaffected
+  # Mojang and the loaders ship new versions with no change here, so test daily too.
+  schedule:
+    - cron: "53 6 * * *"
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: Run the Minecraft matrix (samples/testmod/verity.json)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its run in progress; other refs queue instead, so each one finishes.
+concurrency:
+  group: verity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The JaCoCo the Gradle build uses (build.gradle.kts), for the CLI's agent and the coverage report.
+  JACOCO: "0.8.14"
+  # Where coverage_report.py finds each module's sources.
+  SOURCES: verity-api/src/main/java,verity-core/src/main/java,verity-cli/src/main/java
+
+jobs:
+  # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
+  # job after it with it. It runs whenever the code differs (main moved on since), and always on pull requests,
+  # schedules and manual runs. The same job is in minecraft-lunar, minecraft-essential, minecraft-dawn,
+  # prometheus-minecraft, minecraft-lib and jsonproxy.
+  duplicates:
+    name: Skip a tested merge
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.check.outputs.should_skip }}
+    steps:
+      - id: check
+        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
+        with:
+          skip_after_successful_duplicate: "true"
+          concurrent_skipping: never
+          do_not_skip: '["pull_request", "workflow_dispatch", "schedule", "release"]'
+
+  build:
+    name: Build & unit tests (${{ matrix.os }})
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Gradle 8 runs on 21 at the newest; the toolchain is 21 too.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Xvfb (Linux display tests)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+      # Runs the unit tests too, with coverage (<module>/build/jacoco/test.exec).
+      - name: Build
+        run: ./gradlew build :verity-cli:shadowJar :samples:testmod:shadowJar :samples:testagent:shadowJar --stacktrace
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-${{ runner.os == 'Linux' && 'linux' || 'windows' }}
+          path: |
+            */build/test-results/test/TEST-*.xml
+            */build/jacoco/test.exec
+          if-no-files-found: warn
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports-${{ matrix.os }}
+          path: "**/build/reports/tests/"
+      # What the coverage job reports the unit tests and the CLI against: the jar's classes are these, unchanged.
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: classes
+          path: |
+            verity-api/build/classes/java/main/
+            verity-core/build/classes/java/main/
+            verity-cli/build/classes/java/main/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only the jars, for the e2e jobs: the plan doesn't wait for the unit tests (about 2 minutes on Windows), which run
+  # alongside the games instead. Also the JaCoCo agent and CLI, for the e2e jobs and the coverage job.
+  jars:
+    name: Build jars
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew :verity-cli:shadowJar :samples:testmod:shadowJar :samples:testagent:shadowJar --stacktrace
+      - name: Upload jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: jars-ubuntu-latest
+          path: |
+            verity-cli/build/libs/verity-cli-*.jar
+            samples/testmod/build/libs/verity-testmod-*.jar
+            samples/testagent/build/libs/verity-testagent-*.jar
+      # Cached by version: Maven Central sometimes answers 404 or 429 to CI.
+      - uses: actions/cache@v4
+        id: jacoco
+        with:
+          path: jacoco/
+          key: jacoco-${{ env.JACOCO }}
+      - name: Fetch JaCoCo
+        if: steps.jacoco.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p jacoco
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o jacoco/jacocoagent.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/$JACOCO/org.jacoco.agent-$JACOCO-runtime.jar"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 -o jacoco/jacococli.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jacoco
+          path: jacoco/
+          if-no-files-found: error
+          retention-days: 1
+
+  # The sample mod on the newest patch of every minor version per loader (samples/testmod/verity.json, about 34
+  # targets), split across runners by Verity's plan mode. Each cache group's prepare job fills its caches once a week.
+  plan:
+    name: Plan
+    needs: jars
+    if: ${{ !cancelled() && needs.jars.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.e2e) }}
+    runs-on: ubuntu-latest
+    # Only planning reads earlier runs' timings and the cache list. A job's permissions replace the workflow's.
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      prepare: ${{ steps.plan.outputs.prepare }}
+      shards: ${{ steps.plan.outputs.shards }}
+      has-prepare: ${{ steps.plan.outputs.has-prepare }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars-ubuntu-latest
+          path: jars
+      - name: Place jars
+        id: jars
+        shell: bash
+        run: |
+          mkdir -p samples/testmod/build/libs
+          cp jars/samples/testmod/build/libs/verity-testmod-*.jar samples/testmod/build/libs/
+          mkdir -p samples/testagent/build/libs
+          cp jars/samples/testagent/build/libs/verity-testagent-*.jar samples/testagent/build/libs/
+          echo "cli=$(ls "$PWD"/jars/verity-cli/build/libs/verity-cli-*-all.jar)" >> "$GITHUB_OUTPUT"
+      - id: plan
+        uses: ./
+        with:
+          mode: plan
+          os: linux,windows
+          profile: samples/testmod/verity.json
+          jar: ${{ steps.jars.outputs.cli }}
+          # Leaves runners for other workflows; the planner picks 10 for this profile anyway.
+          max-runners: "10"
+
+  # Fills the caches of each cache group that has none yet.
+  prepare:
+    # Not matrix.name, which Verity ends in -prepare: this reads "Prepare Linux-g1".
+    name: Prepare ${{ matrix.os }}-g${{ matrix.group }}
+    needs: [jars, plan]
+    if: ${{ !cancelled() && needs.plan.outputs.has-prepare == 'true' }}
+    # The test jobs can still install what they need themselves.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.prepare) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars-ubuntu-latest
+          path: jars
+      - name: Place jars
+        id: jars
+        shell: bash
+        run: |
+          mkdir -p samples/testmod/build/libs
+          cp jars/samples/testmod/build/libs/verity-testmod-*.jar samples/testmod/build/libs/
+          mkdir -p samples/testagent/build/libs
+          cp jars/samples/testagent/build/libs/verity-testagent-*.jar samples/testagent/build/libs/
+          jar="$(ls "$PWD"/jars/verity-cli/build/libs/verity-cli-*-all.jar)"
+          if [ "$RUNNER_OS" = "Windows" ]; then jar="$(cygpath -w "$jar")"; fi
+          echo "cli=$jar" >> "$GITHUB_OUTPUT"
+      - uses: ./
+        with:
+          profile: samples/testmod/verity.json
+          jar: ${{ steps.jars.outputs.cli }}
+          job: ${{ toJSON(matrix) }}
+
+  e2e:
+    name: ${{ matrix.name }}
+    needs: [jars, plan, prepare]
+    # Runs after a skipped or failed prepare too. It doesn't wait for the unit tests, which fail the workflow on their own.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars-ubuntu-latest
+          path: jars
+      - uses: actions/download-artifact@v8
+        with:
+          name: jacoco
+          path: jacoco
+      - name: Place jars
+        id: jars
+        shell: bash
+        run: |
+          mkdir -p samples/testmod/build/libs
+          cp jars/samples/testmod/build/libs/verity-testmod-*.jar samples/testmod/build/libs/
+          mkdir -p samples/testagent/build/libs
+          cp jars/samples/testagent/build/libs/verity-testagent-*.jar samples/testagent/build/libs/
+          jar="$(ls "$PWD"/jars/verity-cli/build/libs/verity-cli-*-all.jar)"
+          # a path Java on Windows reads too (D:/a/..., not /d/a/...)
+          root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
+          if [ "$RUNNER_OS" = "Windows" ]; then jar="$(cygpath -w "$jar")"; fi
+          echo "cli=$jar" >> "$GITHUB_OUTPUT"
+          echo "agent=-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/cli.exec,append=true,includes=ing.prometheusreengineer.verity.*" >> "$GITHUB_OUTPUT"
+      - name: Run Verity
+        id: verity
+        uses: ./
+        with:
+          profile: samples/testmod/verity.json
+          jar: ${{ steps.jars.outputs.cli }}
+          job: ${{ toJSON(matrix) }}
+          java-options: ${{ steps.jars.outputs.agent }}
+      # The games' checks as test cases, and the CLI's coverage. pr-report.yml reads the OS from the name's last part.
+      - name: Collect the results
+        if: always()
+        shell: bash
+        env:
+          REPORT: ${{ steps.verity.outputs.report-dir }}
+        run: |
+          mkdir -p games
+          report="$(cygpath -u "$REPORT" 2>/dev/null || echo "$REPORT")"
+          cp "$report/junit.xml" games/ 2>/dev/null || echo "::warning::Verity wrote no junit.xml"
+          cp coverage/cli.exec games/ 2>/dev/null || echo "::warning::The CLI wrote no coverage data"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: games-${{ strategy.job-index }}-${{ runner.os }}
+          path: games/
+          if-no-files-found: warn
+
+  # One report from every run: the unit tests on Linux and Windows and the CLI in the e2e jobs, merged by source line
+  # (coverage_report.py), all against the modules' own classes. The job summary and the coverage-summary artifact hold
+  # the totals, the per-file table and the pull request's changed lines left uncovered; coverage-report is the HTML.
+  # Report only: it never fails.
+  coverage:
+    name: Coverage
+    needs: [build, jars, e2e]
+    if: ${{ always() && needs.jars.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: "{classes,jacoco,unit-*,games-*}"
+      - name: Report
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cli=artifacts/jacoco/jacococli.jar
+          mkdir -p reports coverage-summary coverage-report
+          classes=()
+          for module in verity-api verity-core verity-cli; do
+            [ -d "artifacts/classes/$module/build/classes/java/main" ] && classes+=(--classfiles "artifacts/classes/$module/build/classes/java/main")
+          done
+          [ ${#classes[@]} -gt 0 ] || { echo "::warning::No classes: the build failed"; exit 0; }
+          sources=()
+          for root in ${SOURCES//,/ }; do sources+=(--sourcefiles "$root"); done
+          runs=()
+          # name, file name, exec files...
+          report() {
+            local name="$1" file="$2"; shift 2
+            [ $# -gt 0 ] || { echo "::warning::No coverage data for $name"; return; }
+            java -jar "$cli" merge "$@" --destfile "reports/$file.exec" > /dev/null
+            java -jar "$cli" report "reports/$file.exec" "${classes[@]}" "${sources[@]}" \
+              --xml "reports/$file.xml" --html "coverage-report/$file" --name "$name" 2>&1 | tee "reports/$file.log"
+            if grep -q "does not match" "reports/$file.log"; then
+              echo "::warning::Some of the $name coverage didn't match its class files and was left out."
+            fi
+            runs+=(--run "$name=reports/$file.xml")
+          }
+          shopt -s nullglob
+          linux=(artifacts/unit-linux/*/build/jacoco/test.exec); windows=(artifacts/unit-windows/*/build/jacoco/test.exec)
+          e2e=(artifacts/games-*/cli.exec)
+          report "Unit (Linux)" unit-linux "${linux[@]}"
+          report "Unit (Windows)" unit-windows "${windows[@]}"
+          report "E2E CLI (${#e2e[@]} jobs)" e2e "${e2e[@]}"
+          diff=()
+          if [ -n "$BASE" ]; then
+            git diff --unified=0 "$BASE...$HEAD" -- ${SOURCES//,/ } > reports/changes.diff
+            diff=(--diff reports/changes.diff)
+          fi
+          python3 -I .github/scripts/coverage_report.py "${runs[@]}" --sources "$SOURCES" "${diff[@]}" \
+            --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
+            --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
+          cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-summary
+          path: coverage-summary/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage-report/
+          if-no-files-found: error
+
+  # What pr-report.yml needs to publish the Tests check for this run: the event that started it.
+  event:
+    name: Event file
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Event File
+          path: ${{ github.event_path }}
+          retention-days: 7
