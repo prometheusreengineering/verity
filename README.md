@@ -6,6 +6,12 @@ that are meant to work across versions and loaders, such as
 [minecraft-essential](https://github.com/prometheusreengineering/minecraft-essential), on every change. It replaces
 testing each version and loader by hand.
 
+[![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/verity/total?style=for-the-badge)](https://github.com/prometheusreengineering/verity/releases/)
+[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+[![Verity](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Fgames.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+
 - **One profile, many clients.** A profile holds the targets (versions × loaders), the mods, and every setting. Edit it
   once and every target uses the change.
 - **Handles everything itself.** Verity downloads Minecraft, assets, libraries, Fabric/Forge/NeoForge (it runs the
@@ -273,7 +279,7 @@ The action installs Xvfb/Mesa on Linux, caches the Minecraft/loader/Java downloa
 results table to the job summary, uploads the reports as an artifact, and fails the job if any target fails.
 It runs the Verity release it was used at: `@v1` takes the newest 1.x.y, `@v1.0.0` exactly that one (override with
 `version`, or point `jar` at your own build). On Windows it also turns off Defender's real-time scanning for the job, which otherwise scans every file the cache
-restores; set `defender: keep` on self-hosted runners. `.github/workflows/ci.yml` runs Verity's own end-to-end matrix
+restores; set `defender: keep` on self-hosted runners. `.github/workflows/verity.yml` runs Verity's own end-to-end matrix
 with the sample agent and mod (`samples/testmod/verity.json`), and `all-targets.yml` runs every version nightly.
 
 **Untrusted code.** The game runs your mod, so on a pull request it runs the pull request's code. Verity never passes
@@ -425,6 +431,8 @@ Each target's report folder contains `output.log` (raw stdout/stderr), `console.
 
 ## Building from source
 
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details: tests, CI, the rules and releasing.
+
 ```bash
 ./gradlew build                         # all modules + unit tests (incl. an end-to-end run with fake game JVMs)
 ./gradlew :verity-cli:shadowJar         # verity-cli/build/libs/verity-cli-<v>-all.jar
@@ -452,9 +460,9 @@ Each target's report folder contains `output.log` (raw stdout/stderr), `console.
 
 This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
 
-Assets belong to their respective owners. This project is not affiliated with Lunar Client, Moonsworth, Dawn Client, Essential or ModCore.
-
-This project was made almost entirely with Claude Opus 5.5 on Medium/High effort.
+Verity is not affiliated with or endorsed by Mojang Studios, Microsoft, or the Fabric, Forge or NeoForge projects.
+Minecraft and its assets belong to their owners. Verity downloads them from their official sources at run time and
+never redistributes them.
 
 ## License
 

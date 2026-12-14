@@ -2,7 +2,7 @@
 
 Verity launches many Minecraft clients (vanilla, Fabric, Forge, NeoForge; 1.7.10 → year-versioned 26.x) in parallel,
 headless or windowed, to test version/loader-independent mods. The mod reports results through `verity-api`. See
-`README.md` for user-facing docs and `docs/integrating-minecraft-essential.md` for the reference integration.
+`README.md` for user-facing docs, `CONTRIBUTING.md` for contributors and `docs/integrating-minecraft-essential.md` for the reference integration.
 
 ## Build and test
 
@@ -17,15 +17,26 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
 - `RunOrchestratorTest` runs the whole pipeline against fake game JVMs (`FakeGame`) from a pre-seeded home, so it
   needs no network. Use that pattern for anything touching install/launch/session logic.
 - Real Minecraft is only exercised on CI, through the repo's own `action.yml` in plan mode, on Linux and Windows.
-  `ci.yml` runs `samples/testmod/verity.json` (the newest patch of every minor version, vanilla and each loader)
-  on every push and PR, with cached installs. `all-targets.yml` runs `samples/testmod/verity-all.json` (every
+  `verity.yml` runs `samples/testmod/verity.json` (the newest patch of every minor version, vanilla and each loader)
+  on every push and PR and daily, with cached installs. `all-targets.yml` runs `samples/testmod/verity-all.json` (every
   version, ~127 targets) nightly and cold: `cache: false` and no prepare jobs, since older patches and first installs
   are where launcher bugs hide. Locally, keep `-p` at about 3; each client plus Mesa takes several GB. Cloud sandboxes usually can't reach
   Mojang/Fabric/Forge/NeoForge hosts, so check CI logs (GitHub MCP `get_job_logs`) to verify real launches.
+- CI's results reach a pull request only as check runs, never comments: `pr-report.yml` (on `workflow_run`, so it only
+  runs from `main`) posts Tests (unit tests and every e2e check), Games and Coverage from `verity.yml`'s artifacts,
+  keeps a "Daily Verity run failing" issue open while the scheduled run fails, and pushes the badges to the orphan
+  `badges` branch. Coverage merges the unit tests on both OSes (`build/jacoco/test.exec`, the Gradle `jacoco` plugin)
+  with the CLI as the e2e jobs ran it: a JaCoCo agent through the action's `java-options`, which only the CLI gets.
+  The shaded CLI doesn't relocate Verity's own classes, so both report against the modules' classes. The games' copy
+  of verity-api is relocated (`sample.shadow.api`), so it isn't measured. `coverage_report.py`, `pr_report.py`,
+  `pr-report.yml` and the `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential, minecraft-dawn,
+  prometheus-minecraft, minecraft-lib and jsonproxy: change them in all of them. A merge its pull request already
+  tested skips every job (`fkirc/skip-duplicate-actions`).
 - Maven Central sometimes returns HTTP 429. Retry with `--max-workers=2` and a short backoff.
 - Pushing a `vX.Y.Z` tag releases: `release.yml` takes the version from the tag, deploys `verity-api` to
   `prometheusreengineering/maven` (needs the `MAVEN_REPO_DEPLOY_KEY` secret) and GitHub Packages, creates the
-  GitHub release that `action.yml` downloads from, then moves the major tag (`v1`) to it unless it's a pre-release.
+  GitHub release that `action.yml` downloads from (notes from `.github/release-notes/<tag>.md`, else generated), then
+  moves the major tag (`v1`) to it unless it's a pre-release.
   The action runs the CLI of the ref it was used at (`@v1.0.0` exactly, `@v1` the newest 1.x.y, else latest), read
   from `github.action_path`, so a pinned action never runs a CLI from a later, incompatible release. How to pick
   and cut major/minor/patch releases: `docs/releasing.md`.

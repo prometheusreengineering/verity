@@ -272,7 +272,7 @@ V 42207186414, 42016046005, 41818470351, 41758285345, 41752388070.
 | Forge | 5.4 | 7.8 | 1.4× |
 | NeoForge | 2.5 | 3.9 | 1.6× |
 
-The PR matrix in `ci.yml` (7 targets, single run V 42315271932) took 3.6 minutes on Linux and 4.7 on Windows.
+The PR matrix in `ci.yml` (now `verity.yml`; 7 targets, single run V 42315271932) took 3.6 minutes on Linux and 4.7 on Windows.
 
 ## macOS (2026-11-07, not supported)
 

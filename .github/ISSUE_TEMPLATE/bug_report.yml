@@ -1,0 +1,68 @@
+name: Bug report
+description: A client doesn't install, start or report as it should, or the CLI or action misbehaves.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! If only your mod fails, check first that the game itself starts without it (a profile
+        with no mods, or `test.vanillaSmokeSec`).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: targets
+    attributes:
+      label: Targets
+      description: The failing targets' ids from the report.
+      placeholder: 1.20.1-forge-47.4.0, 26.3-neoforge
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Verity version
+      description: "`verity --version`, or the action ref you use (e.g. `@v1`)."
+      placeholder: 1.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it ran
+      options: [GitHub Action, CLI on Windows, CLI on Linux, CLI on macOS]
+    validations:
+      required: true
+  - type: dropdown
+    id: display
+    attributes:
+      label: Display mode
+      options: [headless, window]
+  - type: textarea
+    id: profile
+    attributes:
+      label: Profile
+      description: Your verity.json, or the parts that matter.
+      render: json
+  - type: textarea
+    id: log
+    attributes:
+      label: Report and logs
+      description: |
+        Attach the report folder (`verity-report/`, or the action's `verity-report-*` artifact), or at least
+        `targets/<id>/output.log` and any crash report. Remove anything private first: account names and paths.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I'm on the latest Verity release.
+          required: true
+        - label: I searched the existing issues.
+          required: true
