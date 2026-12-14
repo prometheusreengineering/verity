@@ -458,4 +458,4 @@ This project was made almost entirely with Claude Opus 5.5 on Medium/High effort
 
 ## License
 
-GPLv3 © Prometheus Reengineering
+AGPL-3.0-or-later © Prometheus Reengineering
