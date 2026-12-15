@@ -30,7 +30,7 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   The shaded CLI doesn't relocate Verity's own classes, so both report against the modules' classes. The games' copy
   of verity-api is relocated (`sample.shadow.api`), so it isn't measured. `coverage_report.py`, `pr_report.py`,
   `pr-report.yml` and the `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential, minecraft-dawn,
-  prometheus-minecraft, minecraft-lib and jsonproxy: change them in all of them. A merge its pull request already
+  prometheus-minecraft, minecraft-lib and jsonproxy: change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI). A merge its pull request already
   tested skips every job (`fkirc/skip-duplicate-actions`).
 - Maven Central sometimes returns HTTP 429. Retry with `--max-workers=2` and a short backoff.
 - Pushing a `vX.Y.Z` tag releases: `release.yml` takes the version from the tag, deploys `verity-api` to
