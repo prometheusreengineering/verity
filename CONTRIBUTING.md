@@ -50,7 +50,7 @@ Locally, keep `-p` at about 3: each client plus Mesa takes several GB.
 
 ### Releasing
 
-Write the release notes in `.github/release-notes/v<version>.md`, commit, then push a tag like `v1.3.0` from `main`.
+Write the release notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), commit, then push a tag like `v1.3.0` from `main`.
 The release workflow builds and tests that version, deploys `verity-api` to our Maven repository and GitHub Packages,
 creates the GitHub release the action downloads the CLI from, and moves the major tag (`v1`). How to pick the version,
 and what counts as breaking: [docs/releasing.md](docs/releasing.md).
