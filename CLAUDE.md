@@ -22,7 +22,7 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   version, ~127 targets) nightly and cold: `cache: false` and no prepare jobs, since older patches and first installs
   are where launcher bugs hide. Locally, keep `-p` at about 3; each client plus Mesa takes several GB. Cloud sandboxes usually can't reach
   Mojang/Fabric/Forge/NeoForge hosts, so check CI logs (GitHub MCP `get_job_logs`) to verify real launches.
-- CI's results reach a pull request only as check runs, never comments: `pr-report.yml` (on `workflow_run`, so it only
+- CI's results reach a pull request only as check runs, never comments (and every run is one embed in Discord's CI channel, `pr_report.py discord`, with the org secret `DISCORD_CI_WEBHOOK`): `pr-report.yml` (on `workflow_run`, so it only
   runs from `main`) posts Tests (unit tests and every e2e check), Games and Coverage from `verity.yml`'s artifacts,
   keeps a "Daily Verity run failing" issue open while the scheduled run fails, and pushes the badges to the orphan
   `badges` branch. Coverage merges the unit tests on both OSes (`build/jacoco/test.exec`, the Gradle `jacoco` plugin)
