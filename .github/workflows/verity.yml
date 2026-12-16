@@ -54,6 +54,8 @@ env:
   JACOCO: "0.8.14"
   # Where coverage_report.py finds each module's sources.
   SOURCES: verity-api/src/main/java,verity-core/src/main/java,verity-cli/src/main/java
+  # The cold job's targets: Java 8, 16 (run on 17) and 21.
+  COLD_TARGETS: 1.8.9-forge,1.17.1-fabric,1.21.11-fabric
 
 jobs:
   # A merge to main usually holds exactly the code its pull request's run just tested: then this run skips, and every
@@ -328,6 +330,70 @@ jobs:
           path: games/
           if-no-files-found: warn
 
+  # First installs, measured: the e2e jobs restore the Java runtimes and Mesa from the cache, so only this job downloads
+  # them (JavaRuntimeManager, MesaGl, 7-Zip). Windows, since Mesa is Windows only, with nothing cached, on three targets
+  # that need different Java versions (8, 16 run on 17, 21). Its games count with the e2e jobs' (games-cold-Windows).
+  cold:
+    name: Cold Windows
+    needs: [jars]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars-ubuntu-latest
+          path: jars
+      - uses: actions/download-artifact@v8
+        with:
+          name: jacoco
+          path: jacoco
+      - name: Place jars
+        id: jars
+        shell: bash
+        run: |
+          mkdir -p samples/testmod/build/libs samples/testagent/build/libs
+          cp jars/samples/testmod/build/libs/verity-testmod-*.jar samples/testmod/build/libs/
+          cp jars/samples/testagent/build/libs/verity-testagent-*.jar samples/testagent/build/libs/
+          jar="$(cygpath -w "$(ls "$PWD"/jars/verity-cli/build/libs/verity-cli-*-all.jar)")"
+          root="$(cygpath -m "$PWD")"
+          echo "cli=$jar" >> "$GITHUB_OUTPUT"
+          # as in the e2e jobs: one agent for the CLI and its games
+          echo "agent=-javaagent:$root/jacoco/jacocoagent.jar=destfile=$root/coverage/cli.exec,append=true,inclnolocationclasses=true,classdumpdir=$root/coverage/classes,includes=ing.prometheusreengineer.verity.*" >> "$GITHUB_OUTPUT"
+      - name: Run Verity
+        id: verity
+        uses: ./
+        env:
+          JAVA_TOOL_OPTIONS: ${{ steps.jars.outputs.agent }}
+        with:
+          profile: samples/testmod/verity.json
+          jar: ${{ steps.jars.outputs.cli }}
+          only: ${{ env.COLD_TARGETS }}
+          cache: "false"
+      - name: Collect the results
+        if: always()
+        shell: bash
+        env:
+          REPORT: ${{ steps.verity.outputs.report-dir }}
+        run: |
+          mkdir -p games
+          report="$(cygpath -u "$REPORT" 2>/dev/null || echo "$REPORT")"
+          cp "$report/junit.xml" games/ 2>/dev/null || echo "::warning::Verity wrote no junit.xml"
+          cp coverage/cli.exec games/ 2>/dev/null || echo "::warning::The CLI wrote no coverage data"
+          api=ing/prometheusreengineer/verity/sample/shadow/api
+          if [ -d "coverage/classes/$api" ]; then
+            mkdir -p "games/classes/$api" && cp coverage/classes/$api/*.class "games/classes/$api/"
+          fi
+          python -I .github/scripts/pr_report.py missing-games --junit games/junit.xml --games "$COLD_TARGETS"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: games-cold-Windows
+          path: games/
+          if-no-files-found: warn
+
   # The commands the e2e jobs don't run (versions, plan, matrix, modrinth, profile, cache, account), with the CLI's
   # coverage. Nothing is launched or installed; it needs Mojang's, the loaders' and Modrinth's APIs.
   commands:
@@ -395,7 +461,7 @@ jobs:
   # Report only: it never fails.
   coverage:
     name: Coverage
-    needs: [build, jars, e2e, commands]
+    needs: [build, jars, e2e, commands, cold]
     if: ${{ always() && needs.jars.result == 'success' }}
     runs-on: ubuntu-latest
     steps:

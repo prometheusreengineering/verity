@@ -26,7 +26,8 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   runs from `main`) posts Tests (unit tests and every e2e check), Games and Coverage from `verity.yml`'s artifacts,
   keeps a "Daily Verity run failing" issue open while the scheduled run fails, and pushes the badges to the orphan
   `badges` branch. Coverage merges the unit tests on both OSes (`build/jacoco/test.exec`, the Gradle `jacoco` plugin)
-  with the CLI as the e2e jobs ran it, the `commands` job (versions, plan, matrix, modrinth, profile, account, cache) and
+  with the CLI as the e2e jobs ran it, the `cold` job (Windows, nothing cached, `COLD_TARGETS` on Java 8, 17 and 21, so
+  the first downloads of Java runtimes, Mesa and 7-Zip count; its games count with the e2e jobs'), the `commands` job (versions, plan, matrix, modrinth, profile, account, cache) and
   the sample mod's verity-api in every game. One JaCoCo agent goes in through `JAVA_TOOL_OPTIONS`, which Verity passes
   on to the games (two agents in one JVM don't mix), with `classdumpdir`: the shaded CLI doesn't relocate Verity's own
   classes, so the CLI reports against the modules' classes, while the games' copy of verity-api is relocated
