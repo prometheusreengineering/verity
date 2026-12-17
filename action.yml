@@ -281,16 +281,25 @@ runs:
           sudo dpkg -i --skip-same-version --refuse-downgrade "$dir"/*.deb > /dev/null 2>&1 || true
         fi
         # Mesa's libraries only work at one version. The cache can hold an older Mesa than the image's own EGL driver
-        # (libegl-mesa0), which the images ship: GLX still works then, but EGL, which Minecraft 26.3+ uses, can't get
-        # a display.
-        mesa=(libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1)
-        versions="$(dpkg-query -W -f='${db:Status-Abbrev} ${Version}\n' "${mesa[@]}" 2>/dev/null | awk '$1 == "ii" {print $2}' | sort -u || true)"
+        # (libegl-mesa0), which the images ship: GLX may still work then, but EGL, which Minecraft 26.3+ uses, can't
+        # get a display. A cached package dpkg couldn't configure next to the image's Mesa counts too.
+        mesa="libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 mesa-libgallium"
         # shellcheck disable=SC2086
-        if ! dpkg -s $pkgs > /dev/null 2>&1 || ! command -v Xvfb > /dev/null || [ "$(wc -l <<< "$versions")" -gt 1 ]; then
-          echo "The cached packages didn't install, or left Mesa at mixed versions ($(tr '\n' ' ' <<< "$versions")); using apt."
+        state="$(dpkg-query -W -f='${Package} ${db:Status-Abbrev} ${Version}\n' $pkgs $mesa 2>/dev/null || true)"
+        echo "Packages: $(awk '$2 != "un" {printf "%s %s %s; ", $1, $2, $3}' <<< "$state")"
+        versions="$(awk -v mesa=" $mesa " 'index(mesa, " " $1 " ") && $2 != "un" {print $3}' <<< "$state" | sort -u)"
+        broken="$(awk '$2 != "ii" && $2 != "un" {print $1}' <<< "$state")"
+        # only the ones dpkg knows: apt-get install fails on a name it has no package for
+        known="$(awk -v mesa=" $mesa " 'index(mesa, " " $1 " ") {print $1}' <<< "$state" | tr '\n' ' ')"
+        # shellcheck disable=SC2086
+        if ! dpkg -s $pkgs > /dev/null 2>&1 || ! command -v Xvfb > /dev/null || [ -n "$broken" ] \
+            || [ "$(wc -l <<< "$versions")" -gt 1 ]; then
+          echo "The cached packages didn't install, or left Mesa at mixed versions or half-installed; using apt."
           [ -n "$updated" ] || sudo apt-get update -qq
+          # apt refuses to install anything else while a package is half-installed
+          [ -z "$broken" ] || sudo apt-get install -y -qq --fix-broken > /dev/null
           # shellcheck disable=SC2086
-          sudo apt-get install -y -qq $pkgs "${mesa[@]}" > /dev/null
+          sudo apt-get install -y -qq $pkgs $known > /dev/null
         fi
 
     - name: Get Verity

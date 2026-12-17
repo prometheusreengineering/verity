@@ -95,7 +95,7 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   dialog (and a mod that connects early would still pass), so `ClientSession` reports CRASHED when the log shows both
   failed.
   EGL needs every Mesa library at one version: the action's apt cache (`.verity-home/apt`, kept per week) can hold
-  an older Mesa than the image's own `libegl-mesa0`, so the action installs Mesa from apt when the versions differ.
+  an older Mesa than the image's own `libegl-mesa0`, so the action installs Mesa from apt when the versions differ or one is half-installed, and logs their states.
 - Cached files can be torn by a crash or power loss: right size, garbage content. Installer jars have no checksum
   (they're re-downloaded if they don't open as a zip), and child jars and installer-extracted libraries are compared
   by content, not size. Java runtimes are re-hashed against Mojang's manifest once per process (a zeroed `lib/modules`
