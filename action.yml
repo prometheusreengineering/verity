@@ -296,8 +296,10 @@ runs:
             || [ "$(wc -l <<< "$versions")" -gt 1 ]; then
           echo "The cached packages didn't install, or left Mesa at mixed versions or half-installed; using apt."
           [ -n "$updated" ] || sudo apt-get update -qq
+          # apt refuses to install anything else while a package is half-installed
+          [ -z "$broken" ] || sudo apt-get install -y -qq --fix-broken > /dev/null
           # shellcheck disable=SC2086
-          sudo apt-get install -y -qq --fix-broken $pkgs $known > /dev/null
+          sudo apt-get install -y -qq $pkgs $known > /dev/null
         fi
 
     - name: Get Verity
