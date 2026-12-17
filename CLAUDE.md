@@ -26,11 +26,15 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   runs from `main`) posts Tests (unit tests and every e2e check), Games and Coverage from `verity.yml`'s artifacts,
   keeps a "Daily Verity run failing" issue open while the scheduled run fails, and pushes the badges to the orphan
   `badges` branch. Coverage merges the unit tests on both OSes (`build/jacoco/test.exec`, the Gradle `jacoco` plugin)
-  with the CLI as the e2e jobs ran it: a JaCoCo agent through the action's `java-options`, which only the CLI gets.
-  The shaded CLI doesn't relocate Verity's own classes, so both report against the modules' classes. The games' copy
-  of verity-api is relocated (`sample.shadow.api`), so it isn't measured. `coverage_report.py`, `pr_report.py`,
-  `pr-report.yml` and the `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential, minecraft-dawn,
-  prometheus-minecraft, minecraft-lib and jsonproxy: change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI). A merge its pull request already
+  with the CLI as the e2e jobs ran it, the `cold` job (Windows, nothing cached, `COLD_TARGETS` on Java 8, 17 and 21, so
+  the first downloads of Java runtimes, Mesa and 7-Zip count; its games count with the e2e jobs'), the `commands` job (versions, plan, matrix, modrinth, profile, account, cache) and
+  the sample mod's verity-api in every game. One JaCoCo agent goes in through `JAVA_TOOL_OPTIONS`, which Verity passes
+  on to the games (two agents in one JVM don't mix), with `classdumpdir`: the shaded CLI doesn't relocate Verity's own
+  classes, so the CLI reports against the modules' classes, while the games' copy of verity-api is relocated
+  (`sample.shadow.api`) and changed by their class loaders, so `game_coverage.py` reports it against the classes the
+  games ran and the coverage job renames its package back to verity-api's. `coverage_report.py`, `game_coverage.py`,
+  `pr_report.py`, `pr-report.yml` and the `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential, minecraft-dawn,
+  prometheus-minecraft, minecraft-lib and jsonproxy (all but `game_coverage.py`, which those two lack): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI). A merge its pull request already
   tested skips every job (`fkirc/skip-duplicate-actions`).
 - Maven Central sometimes returns HTTP 429. Retry with `--max-workers=2` and a short backoff.
 - Pushing a `vX.Y.Z` tag releases: `release.yml` takes the version from the tag, deploys `verity-api` to
