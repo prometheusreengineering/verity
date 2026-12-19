@@ -1,8 +1,9 @@
 {
   "name": "verity-sample",
-  "description": "Default matrix: the sample agent and mod on the newest patch of every minor Minecraft version, vanilla and each loader. Passes once the game reaches its main menu.",
+  "description": "Default matrix: the sample agent and mod on the newest patch of every minor Minecraft version, vanilla and each loader, plus Ornithe on 1.8.9. Passes once the game reaches its main menu.",
   "targets": [
-    { "select": { "minecraft": ">=1.7.10", "loaders": ["vanilla", "fabric", "forge", "neoforge"], "latestPatchOnly": true } }
+    { "select": { "minecraft": ">=1.7.10", "loaders": ["vanilla", "fabric", "forge", "neoforge"], "latestPatchOnly": true } },
+    { "select": { "minecraft": "1.8.9", "loaders": ["ornithe"] } }
   ],
   "mods": [
     { "path": "build/libs/verity-testmod-*.jar" },

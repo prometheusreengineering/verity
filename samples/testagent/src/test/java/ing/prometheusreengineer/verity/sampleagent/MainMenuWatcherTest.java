@@ -33,6 +33,11 @@ class MainMenuWatcherTest {
                 "net.minecraft.class_310.method_1514", "net.minecraft.client.main.Main.main",
                 "net.fabricmc.loader.impl.launch.knot.KnotClient.main"), 0)).contains("class_442");
 
+        MainMenuWatcher ornithe = MainMenuWatcher.forTarget("1.8.9-ornithe", null);
+        assertThat(ornithe.sample(stack("net.minecraft.unmapped.C_95462098.m_0471522", "net.minecraft.unmapped.C_8105098.m_5933981",
+                "net.minecraft.client.main.Main.main", "net.fabricmc.loader.impl.launch.knot.KnotClient.main"), 0))
+                .contains("C_95462098");
+
         MainMenuWatcher forge = MainMenuWatcher.forTarget("1.12.2-forge", null);
         assertThat(forge.sample(stack("net.minecraft.client.gui.GuiMainMenu.drawScreen", "net.minecraft.client.Minecraft.run",
                 "net.minecraft.client.main.Main.main", "net.minecraft.launchwrapper.Launch.main"), 0)).contains("GuiMainMenu");
