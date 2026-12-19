@@ -61,7 +61,7 @@ class ModPlannerTest {
             // manual rules apply to Modrinth entries too
             p.mods.get(1).loaders = List.of(LoaderType.FORGE);
             ModPlanner.TargetPlan ruled = ModPlanner.plan(p, List.of(targets.get(0)), ModResolver.expand(p), resolver, home).get(targets.get(0));
-            assertThat(ruled.missingEntries()).containsExactly("modrinth:essential");
+            assertThat(ruled.missingEntries()).isEmpty(); // its rules keep it off this target, so it isn't missing here
             assertThat(ruled.mods().get(1).reason()).contains("rule: loaders");
         }
     }
@@ -95,5 +95,28 @@ class ModPlannerTest {
         assertThat(ruled.get(vanilla).agentPaths()).hasSize(1);
         assertThat(ruled.get(fabric).agentPaths()).isEmpty();
         assertThat(ruled.get(fabric).mods().get(1).reason()).contains("rule: loaders");
+    }
+
+    @Test
+    void aLocalEntryItsRulesKeepOffATargetIsNotMissingThere() throws Exception {
+        TestJars.jar(tmp.resolve("mod/sample.jar"), Map.of("fabric.mod.json", "{\"id\":\"sample\"}"));
+        TestJars.jar(tmp.resolve("deps/kotlin.jar"), Map.of("fabric.mod.json", "{\"id\":\"kotlin\"}"));
+        Profile p = new Profile();
+        p.source = tmp.resolve("verity.json");
+        p.mods.add(Profile.ModEntry.of("mod/sample.jar"));
+        Profile.ModEntry kotlin = Profile.ModEntry.of("deps/kotlin.jar");
+        kotlin.loaders = List.of(LoaderType.ORNITHE);
+        p.mods.add(kotlin);
+
+        Target fabric = new Target("1.21.1", LoaderType.FABRIC, null);
+        Target ornithe = new Target("1.8.9", LoaderType.ORNITHE, null);
+        Map<Target, ModPlanner.TargetPlan> plan = ModPlanner.plan(p, List.of(fabric, ornithe), ModResolver.expand(p), null,
+                new VerityHome(tmp.resolve("home")));
+
+        assertThat(plan.get(fabric).missingEntries()).isEmpty();
+        assertThat(plan.get(fabric).included()).extracting(ModPlanner.PlannedMod::fileName).containsExactly("sample.jar");
+        assertThat(plan.get(fabric).mods().get(1).reason()).contains("rule: loaders");
+        assertThat(plan.get(ornithe).missingEntries()).isEmpty();
+        assertThat(plan.get(ornithe).included()).extracting(ModPlanner.PlannedMod::fileName).containsExactly("sample.jar", "kotlin.jar");
     }
 }

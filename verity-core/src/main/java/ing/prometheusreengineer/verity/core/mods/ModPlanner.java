@@ -79,7 +79,8 @@ public final class ModPlanner {
             } else {
                 continue;
             }
-            if (!contributed) missing.add(e.label());
+            // an entry its own rules keep off this target isn't missing here: it was never meant for it
+            if (!contributed && ModResolver.ruleRejection(e, t) == null) missing.add(e.label());
         }
         return new TargetPlan(t, mods, missing);
     }

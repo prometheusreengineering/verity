@@ -280,7 +280,10 @@ public class Profile {
         public boolean keepInstances;
         /** Point user.home and the per-user folder variables (HOME, XDG_*_HOME, APPDATA, LOCALAPPDATA) into the instance. */
         public boolean isolateHome = true;
-        /** Skip (instead of run) targets where some enabled mod entry has no file for that version/loader. */
+        /**
+         * Skip (instead of run) targets where some enabled mod entry has no file for that version/loader. An entry whose
+         * own {@code loaders}/{@code minecraft} rules exclude the target doesn't count.
+         */
         public boolean onlyTargetsWithAllMods;
         /**
          * {@code full} downloads Minecraft's assets (sounds, languages other than English, and before 1.13 or so some
