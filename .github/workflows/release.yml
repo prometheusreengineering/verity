@@ -134,7 +134,8 @@ jobs:
         run: |
           major="${GITHUB_REF_NAME%%.*}"
           refs="repos/$GITHUB_REPOSITORY/git/refs"
-          if gh api "$refs/tags/$major" --silent 2>/dev/null; then
+          # git/ref (singular) matches the tag exactly: git/refs/tags/v1 also lists v1.0.0, and v1 needn't exist yet.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$major" --silent 2>/dev/null; then
             ok=$(gh api -X PATCH "$refs/tags/$major" -f sha="$GITHUB_SHA" -F force=true --silent && echo yes || echo no)
           else
             ok=$(gh api -X POST "$refs" -f ref="refs/tags/$major" -f sha="$GITHUB_SHA" --silent && echo yes || echo no)
