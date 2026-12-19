@@ -61,6 +61,17 @@ public final class JavaRuntimeManager {
         });
     }
 
+    /** Mojang's runtimes, oldest first, as {major, component}. */
+    static final java.util.List<Map.Entry<Integer, String>> MOJANG_COMPONENTS = java.util.List.of(
+            Map.entry(8, "jre-legacy"), Map.entry(16, "java-runtime-alpha"), Map.entry(17, "java-runtime-gamma"),
+            Map.entry(21, "java-runtime-delta"), Map.entry(25, "java-runtime-epsilon"));
+
+    /** The oldest Mojang runtime that is at least Java {@code major}, as {major, component}, or null if none is. */
+    public static Map.Entry<Integer, String> atLeast(int major) {
+        for (Map.Entry<Integer, String> e : MOJANG_COMPONENTS) if (e.getKey() >= major) return e;
+        return null;
+    }
+
     static Path executableFromOverride(Path p) throws IOException {
         if (Files.isRegularFile(p)) return p;
         Path exe = p.resolve("bin").resolve(Os.current().javaExecutable(true));

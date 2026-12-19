@@ -42,7 +42,9 @@ testing each version and loader by hand.
 ## Quick start
 
 Verity needs Java 21 to run. Each game client gets its own Java runtime, downloaded automatically: Java 8 for old
-versions, 17/21 for new ones.
+versions, 17/21/25 for new ones. On Fabric and Ornithe, a mod that requires a newer Java in `fabric.mod.json`
+(`"depends": { "java": ">=25" }`) gets the oldest Mojang runtime that satisfies it, as Fabric Loader would otherwise
+refuse to start.
 
 ```bash
 # verity-cli.jar from a release, or build it: ./gradlew :verity-cli:shadowJar
@@ -112,7 +114,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `test.vanillaSmokeSec` | A vanilla client that never connects (no agent reports through verity-api) passes after running this long without crashing (0 = require the hook) |
 | `test.retryNativeCrashes` | Run a client once more if it dies of a native fault (access violation, fatal signal or JVM error log) without a Minecraft crash report (default on). CI runners rarely have such crashes; a real bug crashes again. The result's `retriedAfter` says how the first attempt ended, and its logs stay in `targets/<id>/attempt-1/` |
 | `test.smokeSec` | Modded targets pass after running this long without crashing, unless the mod reports through verity-api (0 = the mod must report) |
-| `run.onlyTargetsWithAllMods` | Skip targets where some mod entry has no file. Skipped targets don't fail the run |
+| `run.onlyTargetsWithAllMods` | Skip targets where some mod entry has no file. An entry whose own `loaders`/`minecraft` rules exclude the target doesn't count. Skipped targets don't fail the run |
 | `run.maxParallel` | Clients at once. `0` = automatic: half the CPU cores, limited by memory |
 | `run.keepInstances` | Keep worlds/configs between runs instead of starting each client fresh |
 | `run.isolateHome` | Point `user.home` and the per-user folders (`HOME` and `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME`, or `APPDATA`/`LOCALAPPDATA`) into the instance |
@@ -183,7 +185,8 @@ universal mod you build yourself against every version and loader Essential is p
   several projects it keeps only the pairs all of them support.
 - `onlyTargetsWithAllMods` is the safety net for any target list, not just Modrinth selectors. A target where some
   entry contributes no jar (for example, your own mod's metadata excludes that version) is reported as skipped
-  instead of running without it.
+  instead of running without it. An entry kept off a target by its own `loaders`/`minecraft` rules isn't missing
+  there, so a dependency only one loader needs doesn't skip the others.
 - `smokeSec` makes a modded client pass once it has survived that long, for mods that don't call verity-api yet.
 
 CLI equivalents: `verity profile new <name> --select-modrinth essential --modrinth essential -m "target/*.jar"
