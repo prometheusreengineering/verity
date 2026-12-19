@@ -50,6 +50,8 @@ public final class ModrinthResolver {
         return switch (t.loader()) {
             case VANILLA -> List.of();
             case FABRIC -> List.of("fabric");
+            // Not "fabric": those files are built against Fabric's intermediary, which Ornithe doesn't run.
+            case ORNITHE -> List.of("ornithe");
             case FORGE -> List.of("forge");
             // NeoForge 1.20.1 is a Forge fork and still loads Forge mods.
             case NEOFORGE -> t.minecraft().equals("1.20.1") ? List.of("neoforge", "forge") : List.of("neoforge");
@@ -61,6 +63,7 @@ public final class ModrinthResolver {
             case "fabric" -> LoaderType.FABRIC;
             case "forge" -> LoaderType.FORGE;
             case "neoforge" -> LoaderType.NEOFORGE;
+            case "ornithe" -> LoaderType.ORNITHE;
             default -> null;
         };
     }

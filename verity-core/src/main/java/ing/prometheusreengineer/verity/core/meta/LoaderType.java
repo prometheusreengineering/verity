@@ -5,7 +5,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Locale;
 
 public enum LoaderType {
-    VANILLA, FABRIC, FORGE, NEOFORGE;
+    VANILLA, FABRIC, FORGE, NEOFORGE,
+    /** Fabric Loader on OrnitheMC's intermediary, for Minecraft versions Fabric doesn't support (1.14.4 and older). */
+    ORNITHE;
 
     @JsonValue
     public String id() {
@@ -18,6 +20,7 @@ public enum LoaderType {
             case FABRIC -> "Fabric";
             case FORGE -> "Forge";
             case NEOFORGE -> "NeoForge";
+            case ORNITHE -> "Ornithe";
         };
     }
 
@@ -29,7 +32,8 @@ public enum LoaderType {
             case "fabric" -> FABRIC;
             case "forge", "minecraftforge" -> FORGE;
             case "neoforge", "neo" -> NEOFORGE;
-            default -> throw new IllegalArgumentException("Unknown loader '" + s + "' (expected vanilla, fabric, forge or neoforge)");
+            case "ornithe", "ornithemc" -> ORNITHE;
+            default -> throw new IllegalArgumentException("Unknown loader '" + s + "' (expected vanilla, fabric, forge, neoforge or ornithe)");
         };
     }
 }

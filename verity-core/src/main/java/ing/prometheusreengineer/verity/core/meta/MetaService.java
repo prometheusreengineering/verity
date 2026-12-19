@@ -18,6 +18,7 @@ public final class MetaService {
         loaders.put(LoaderType.FABRIC, new FabricMeta(cache));
         loaders.put(LoaderType.FORGE, new ForgeMeta(cache));
         loaders.put(LoaderType.NEOFORGE, new NeoForgeMeta(cache));
+        loaders.put(LoaderType.ORNITHE, new OrnitheMeta(cache));
     }
 
     public MojangMeta mojang() {
@@ -40,6 +41,10 @@ public final class MetaService {
 
     public NeoForgeMeta neoforge() {
         return (NeoForgeMeta) loaders.get(LoaderType.NEOFORGE);
+    }
+
+    public OrnitheMeta ornithe() {
+        return (OrnitheMeta) loaders.get(LoaderType.ORNITHE);
     }
 
     /** Release ids available for {@code type}, newest first. */

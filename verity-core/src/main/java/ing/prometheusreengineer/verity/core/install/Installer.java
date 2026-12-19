@@ -9,6 +9,7 @@ public final class Installer {
     private final GameInstaller game;
     private final VanillaInstaller vanilla;
     private final FabricInstaller fabric;
+    private final OrnitheInstaller ornithe;
     private final ForgeInstaller forge;
 
     public Installer(InstallContext ctx) {
@@ -16,6 +17,7 @@ public final class Installer {
         this.game = new GameInstaller(ctx);
         this.vanilla = new VanillaInstaller(ctx, game);
         this.fabric = new FabricInstaller(ctx, game);
+        this.ornithe = new OrnitheInstaller(ctx, game);
         this.forge = new ForgeInstaller(ctx, game);
     }
 
@@ -32,6 +34,7 @@ public final class Installer {
         return switch (loader) {
             case VANILLA -> vanilla.install(mc, progress);
             case FABRIC -> fabric.install(mc, loaderVersion, progress);
+            case ORNITHE -> ornithe.install(mc, loaderVersion, progress);
             case FORGE, NEOFORGE -> forge.install(loader, mc, loaderVersion, progress);
         };
     }

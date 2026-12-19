@@ -85,7 +85,8 @@ public final class CostModel {
     }
 
     static double builtInRun(Target t, CiOs os) {
-        String loader = t.loader() == LoaderType.VANILLA ? "fabric" : t.loader().id();
+        // No measurements for Ornithe yet: it installs and starts like Fabric.
+        String loader = t.loader() == LoaderType.VANILLA || t.loader() == LoaderType.ORNITHE ? "fabric" : t.loader().id();
         String era = era(t.minecraft());
         double[] v = RUN.get(loader + "/" + era);
         if (v == null && era.equals("legacy")) v = RUN.get(loader + "/old");
@@ -113,7 +114,7 @@ public final class CostModel {
         boolean w = os == CiOs.WINDOWS;
         return switch (t.loader()) {
             case VANILLA -> w ? 60 : 30;
-            case FABRIC -> w ? 65 : 33;
+            case FABRIC, ORNITHE -> w ? 65 : 33;
             case FORGE, NEOFORGE -> processorBased(t) ? (w ? 95 : 70) : (w ? 66 : 35);
         };
     }

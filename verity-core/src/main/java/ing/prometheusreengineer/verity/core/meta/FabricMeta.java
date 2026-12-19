@@ -49,11 +49,15 @@ public final class FabricMeta implements LoaderMeta {
 
     @Override
     public String resolve(String mc, String spec) throws IOException {
-        List<JsonNode> entries = entries(mc);
-        if (entries.isEmpty()) throw new IOException("Fabric does not support Minecraft " + mc);
+        return resolve("Fabric", entries(mc), mc, spec);
+    }
+
+    /** Picks from Fabric Loader {@code entries} (newest first, as {version, stable}); Ornithe's have the same shape. */
+    static String resolve(String loader, List<JsonNode> entries, String mc, String spec) throws IOException {
+        if (entries.isEmpty()) throw new IOException(loader + " does not support Minecraft " + mc);
         if (!LoaderMeta.isAlias(spec)) {
             for (JsonNode n : entries) if (n.path("version").asText().equals(spec)) return spec;
-            throw new IOException("Fabric loader " + spec + " is not available for Minecraft " + mc);
+            throw new IOException(loader + " loader " + spec + " is not available for Minecraft " + mc);
         }
         if (!"latest".equalsIgnoreCase(spec)) {
             for (JsonNode n : entries) if (n.path("stable").asBoolean(false)) return n.path("version").asText();
