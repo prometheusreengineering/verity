@@ -29,6 +29,7 @@ public final class JarInspector {
         String id = null;
         String name = null;
         String version = null;
+        int minJava = 0;
         try (JarFile zip = new JarFile(jar.toFile(), false)) {
             JsonNode fabric = json(zip, "fabric.mod.json");
             if (fabric != null) {
@@ -36,6 +37,7 @@ public final class JarInspector {
                 name = text(fabric, "name");
                 version = text(fabric, "version");
                 constraints.put(LoaderFamily.FABRIC, fabricMinecraft(fabric.path("depends").path("minecraft")));
+                minJava = fabricMinJava(fabric.path("depends").path("java"));
             }
 
             JsonNode neo = toml(zip, "META-INF/neoforge.mods.toml");
@@ -73,7 +75,27 @@ public final class JarInspector {
                 constraints.put(LoaderFamily.FORGE_LEGACY, p);
             }
         }
-        return new ModInfo(jar, id, name, version, constraints);
+        return new ModInfo(jar, id, name, version, constraints, minJava);
+    }
+
+    private static final java.util.regex.Pattern AT_LEAST = java.util.regex.Pattern.compile("^\\s*(>=|>|\\^|~|=)?\\s*(\\d+)");
+
+    /**
+     * The lowest Java major version a {@code depends.java} requirement allows ({@code ">=25"}, {@code "21"}, or a list of
+     * them, any of which may match), or 0 when it sets no lower bound Verity can read.
+     */
+    static int fabricMinJava(JsonNode requirement) {
+        java.util.List<String> specs = new java.util.ArrayList<>();
+        if (requirement.isTextual()) specs.add(requirement.asText());
+        else if (requirement.isArray()) requirement.forEach(n -> specs.add(n.asText()));
+        int min = Integer.MAX_VALUE;
+        for (String spec : specs) {
+            java.util.regex.Matcher m = AT_LEAST.matcher(spec);
+            if (!m.find()) return 0; // "*" or a form without a lower bound: anything goes
+            int major = Integer.parseInt(m.group(2));
+            min = Math.min(min, ">".equals(m.group(1)) ? major + 1 : major);
+        }
+        return min == Integer.MAX_VALUE ? 0 : min;
     }
 
     record ModsToml(String id, String name, String version, VersionPredicate minecraft, boolean dependsOnForge, boolean dependsOnNeoForge) {

@@ -42,7 +42,9 @@ testing each version and loader by hand.
 ## Quick start
 
 Verity needs Java 21 to run. Each game client gets its own Java runtime, downloaded automatically: Java 8 for old
-versions, 17/21 for new ones.
+versions, 17/21/25 for new ones. On Fabric and Ornithe, a mod that requires a newer Java in `fabric.mod.json`
+(`"depends": { "java": ">=25" }`) gets the oldest Mojang runtime that satisfies it, as Fabric Loader would otherwise
+refuse to start.
 
 ```bash
 # verity-cli.jar from a release, or build it: ./gradlew :verity-cli:shadowJar

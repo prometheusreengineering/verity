@@ -152,6 +152,38 @@ public final class ClientSession {
     }
 
     /**
+     * The Java to run {@code version} with: its own runtime, or a newer Mojang one when a Fabric mod's
+     * {@code depends.java} requires it (Fabric Loader refuses to start otherwise). PolyPlus's 1.8.9 build, for one,
+     * needs Java 25.
+     */
+    private Path javaFor(InstalledVersion version) throws Exception {
+        int required = 0;
+        String by = null;
+        if (target.loader() == LoaderType.FABRIC || target.loader() == LoaderType.ORNITHE) {
+            for (Path mod : mods) {
+                int min;
+                try {
+                    min = ing.prometheusreengineer.verity.core.mods.JarInspector.inspect(mod).minJava();
+                } catch (java.io.IOException e) {
+                    continue; // not a jar Verity can read; the loader will say so
+                }
+                if (min > required) {
+                    required = min;
+                    by = mod.getFileName().toString();
+                }
+            }
+        }
+        if (required <= version.javaMajor()) return installer.context().java().javaFor(version, progress());
+        Map.Entry<Integer, String> runtime = ing.prometheusreengineer.verity.core.install.JavaRuntimeManager.atLeast(required);
+        if (runtime == null) throw new java.io.IOException(by + " requires Java " + required + ", newer than any Mojang runtime");
+        String line = "Java " + runtime.getKey() + " (" + runtime.getValue() + "), since " + by + " requires Java " + required
+                + "; Minecraft " + target.minecraft() + " uses Java " + version.javaMajor();
+        verityLog.add(line);
+        listener.targetLog(target, "[verity] " + line);
+        return installer.context().java().javaFor(runtime.getValue(), runtime.getKey(), progress());
+    }
+
+    /**
      * Runs to completion.
      *
      * @param launchPermits limits how many clients run at once; held only while the game process lives
@@ -177,7 +209,7 @@ public final class ClientSession {
             GameInstaller.AssetFolders assets = prepareOnly ? null
                     : installer.game().assets(version.version(), profile.run.assets == Profile.Assets.FULL, progress());
             installDone();
-            Path java = installer.context().java().javaFor(version, progress());
+            Path java = javaFor(version);
             if (Os.current() == Os.WINDOWS && display instanceof Win32HiddenDesktop && Win32HiddenDesktop.usesMesa(profile.display)) {
                 try {
                     java = new MesaGl(installer.context()).javaWithMesa(java, progress());

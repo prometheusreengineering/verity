@@ -78,6 +78,9 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   `VersionPredicate` (Fabric, Maven/mods.toml and selector syntaxes).
 - Downloads go through `Downloader` (sha1/size verify, mirrors, atomic moves). Small metadata goes through `MetaCache`,
   which serves stale copies when offline. Installs are serialized with `PathLocks` (in-process + cross-process).
+- A game runs on its version's own Java runtime, unless a Fabric or Ornithe mod's `fabric.mod.json` asks for a newer
+  one (`depends.java`, read by `JarInspector` as `ModInfo.minJava`): then `ClientSession.javaFor` takes the oldest
+  Mojang runtime at least that new (`JavaRuntimeManager.atLeast`) and logs why. PolyPlus's 1.8.9 build needs Java 25.
 - Ornithe is Fabric Loader on OrnitheMC's calamus intermediary, for 1.14.4 and older. `OrnitheInstaller` does what
   Ornithe's installer does, for the generation `meta.ornithemc.net` calls stable: Ornithe's own vanilla JSON
   (`ornithemc.net/mc-versions`, LWJGL 2 replaced by legacyfabric's) installed as `<mc>-gen<n>`, the loader profile
