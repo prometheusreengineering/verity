@@ -17,10 +17,10 @@ import java.util.Set;
  * <p>
  * The render thread is the one running {@code net.minecraft.client.main.Main.main}, the entry point every version keeps
  * unobfuscated. The main menu is open when a frame above it belongs to the title screen class, whose name depends on
- * the runtime: Fabric's intermediary {@code class_442}, Forge's MCP names before 1.17, Mojang's names after, or for
- * vanilla the obfuscated name from Mojang's mappings. Vanilla before 1.14 has no mappings, but loads synchronously:
- * {@code Minecraft.run()} calls its init method, which ends by opening the main menu, then loops; so the menu is open
- * once {@code run()} has moved on from the init call.
+ * the runtime: Fabric's intermediary {@code class_442}, Ornithe's {@code C_95462098}, Forge's MCP names before 1.17,
+ * Mojang's names after, or for vanilla the obfuscated name from Mojang's mappings. Vanilla before 1.14 has no mappings,
+ * but loads synchronously: {@code Minecraft.run()} calls its init method, which ends by opening the main menu, then
+ * loops; so the menu is open once {@code run()} has moved on from the init call.
  */
 final class MainMenuWatcher {
     static final String MAIN = "net.minecraft.client.main.Main";
@@ -28,6 +28,7 @@ final class MainMenuWatcher {
     /** Title screen class names in the loader runtimes (matched against a frame's simple class name). */
     static final Set<String> NAMED = Collections.unmodifiableSet(new HashSet<String>(java.util.Arrays.asList(
             "class_442",      // Fabric intermediary, every version
+            "C_95462098",     // Ornithe's calamus intermediary (generation 2), every version
             "GuiMainMenu",    // Forge 1.7.10-1.13 (MCP)
             "MainMenuScreen", // Forge 1.14-1.16 (MCP)
             "TitleScreen"))); // Forge/NeoForge 1.17+ and unobfuscated vanilla (Mojang names)

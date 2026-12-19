@@ -42,5 +42,7 @@ class LoaderMetaTest {
         assertThat(LoaderType.parse("NeoForge")).isEqualTo(LoaderType.NEOFORGE);
         assertThat(LoaderType.parse("neo-forge")).isEqualTo(LoaderType.NEOFORGE);
         assertThat(LoaderType.parse("vanilla")).isEqualTo(LoaderType.VANILLA);
+        assertThat(LoaderType.parse("Ornithe")).isEqualTo(LoaderType.ORNITHE);
+        assertThat(LoaderType.ORNITHE.id()).isEqualTo("ornithe");
     }
 }

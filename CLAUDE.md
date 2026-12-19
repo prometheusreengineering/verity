@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Verity launches many Minecraft clients (vanilla, Fabric, Forge, NeoForge; 1.7.10 → year-versioned 26.x) in parallel,
+Verity launches many Minecraft clients (vanilla, Fabric, Forge, NeoForge, Ornithe; 1.7.10 → year-versioned 26.x) in parallel,
 headless or windowed, to test version/loader-independent mods. The mod reports results through `verity-api`. See
 `README.md` for user-facing docs, `CONTRIBUTING.md` for contributors and `docs/integrating-minecraft-essential.md` for the reference integration.
 
@@ -60,10 +60,10 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
 | Module | Notes |
 |---|---|
 | `verity-api` | **Java 8 (`--release 8`), zero dependencies.** Mods shade and relocate it. Never add deps or newer APIs. |
-| `verity-core` | Engine. Packages: `meta` (Mojang/Fabric/Forge/NeoForge metadata), `install` (vanilla/Fabric/Forge processors, Java runtimes), `launch` (command builder, natives, instance layout, log parsing), `display` (window, Xvfb, Win32 hidden desktop + Mesa), `mods` (jar inspection, `ModPlanner`: per-target assignment of local + Modrinth mods), `modrinth` (API client, per-target file/dependency picking), `profile`, `hook` (socket server for verity-api), `run` (orchestrator, `ClientSession` state machine, `Shard`), `ci` (`CiPlanner`/`CostModel`: runner count, OS split, shards and cache groups for `verity matrix` and the action's plan mode), `report` (JSON/JUnit/HTML), `auth`, `net`, `home`, `util` |
+| `verity-core` | Engine. Packages: `meta` (Mojang/Fabric/Forge/NeoForge/Ornithe metadata), `install` (vanilla/Fabric/Ornithe/Forge processors, Java runtimes), `launch` (command builder, natives, instance layout, log parsing), `display` (window, Xvfb, Win32 hidden desktop + Mesa), `mods` (jar inspection, `ModPlanner`: per-target assignment of local + Modrinth mods), `modrinth` (API client, per-target file/dependency picking), `profile`, `hook` (socket server for verity-api), `run` (orchestrator, `ClientSession` state machine, `Shard`), `ci` (`CiPlanner`/`CostModel`: runner count, OS split, shards and cache groups for `verity matrix` and the action's plan mode), `report` (JSON/JUnit/HTML), `auth`, `net`, `home`, `util` |
 | `verity-cli` | picocli. Exit codes: 0 pass, 1 test failures, 2 config error (`ProfileException`), 3 internal error |
 | `samples/testmod` | One Java 8 jar for Fabric, FML 1.7.10, Forge 1.8–1.12, Forge 1.13+, NeoForge, built against compile-only stubs in `src/stubs`. Only reports "loaded via"; with the agent attached, the agent finishes |
-| `samples/testagent` | Java 8 `-javaagent` (profile mod entry with `"agent": true`) on every target. Passes once the render thread (the one running `net.minecraft.client.main.Main.main`) shows a title-screen frame: Fabric `class_442`, Forge MCP `GuiMainMenu`/`MainMenuScreen`, Mojang `TitleScreen`, vanilla's obfuscated name from `verity.mappings` (1.14.4+) or hardcoded (1.14–1.14.3). Vanilla before 1.14 has no names: `Minecraft.run()` (a default-package method staying under `Main.main`) leaving `startGame` (1.7.10–1.12.2) or just running (1.13, which loads in the constructor). Set `-Dverity.sample.trace=true` to log the render thread |
+| `samples/testagent` | Java 8 `-javaagent` (profile mod entry with `"agent": true`) on every target. Passes once the render thread (the one running `net.minecraft.client.main.Main.main`) shows a title-screen frame: Fabric `class_442`, Ornithe's calamus `C_95462098`, Forge MCP `GuiMainMenu`/`MainMenuScreen`, Mojang `TitleScreen`, vanilla's obfuscated name from `verity.mappings` (1.14.4+) or hardcoded (1.14–1.14.3). Vanilla before 1.14 has no names: `Minecraft.run()` (a default-package method staying under `Main.main`) leaving `startGame` (1.7.10–1.12.2) or just running (1.13, which loads in the constructor). Set `-Dverity.sample.trace=true` to log the render thread |
 
 ## Conventions and gotchas
 
@@ -78,6 +78,11 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   `VersionPredicate` (Fabric, Maven/mods.toml and selector syntaxes).
 - Downloads go through `Downloader` (sha1/size verify, mirrors, atomic moves). Small metadata goes through `MetaCache`,
   which serves stale copies when offline. Installs are serialized with `PathLocks` (in-process + cross-process).
+- Ornithe is Fabric Loader on OrnitheMC's calamus intermediary, for 1.14.4 and older. `OrnitheInstaller` does what
+  Ornithe's installer does, for the generation `meta.ornithemc.net` calls stable: Ornithe's own vanilla JSON
+  (`ornithemc.net/mc-versions`, LWJGL 2 replaced by legacyfabric's) installed as `<mc>-gen<n>`, the loader profile
+  inheriting from it, plus Ornithe's library upgrades. Mods are Fabric mods (`fabric.mod.json`), but on Modrinth only
+  `ornithe` files fit, since `fabric` ones are built against Fabric's intermediary.
 - Forge/NeoForge: `ForgeInstaller` runs installer processors itself. `replaceTokens` mirrors Forge's installer
   semantics exactly; keep it that way. NeoForge versions come from the Reposilite API first, then maven-metadata.xml.
 - Forge processors run on Java 17+ (Forge's expected output hashes come from a modern JVM; Mojang's 8u51 writes

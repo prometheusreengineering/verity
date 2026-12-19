@@ -68,6 +68,15 @@ class ModrinthResolverTest {
     }
 
     @Test
+    void ornitheTargetsTakeOnlyOrnitheFiles() {
+        // Fabric files are built against Fabric's intermediary, which Ornithe doesn't run.
+        assertThat(ModrinthResolver.loadersFor(new Target("1.8.9", LoaderType.ORNITHE, null))).containsExactly("ornithe");
+        assertThat(ModrinthResolver.loaderType("ornithe")).isEqualTo(LoaderType.ORNITHE);
+        assertThat(ing.prometheusreengineer.verity.core.mods.LoaderFamily.acceptedBy(LoaderType.ORNITHE, "1.8.9"))
+                .containsExactly(ing.prometheusreengineer.verity.core.mods.LoaderFamily.FABRIC);
+    }
+
+    @Test
     void supportedTargetsAreReleasePairsInChannel() throws Exception {
         assertThat(resolver.supportedTargets("essential", "release")).extracting(Target::id)
                 .containsExactlyInAnyOrder("1.20.1-fabric", "1.8.9-forge", "1.20.1-forge", "1.21.1-neoforge");

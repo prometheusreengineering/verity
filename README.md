@@ -1,7 +1,7 @@
 # Verity
 
-Verity launches many Minecraft clients **in parallel** (vanilla, Fabric, Forge and NeoForge, from 1.7.10/1.8.9 to the
-newest releases, year-numbered versions included), with or without a visible window. Use it to test mods and tweakers
+Verity launches many Minecraft clients **in parallel** (vanilla, Fabric, Forge, NeoForge and Ornithe, from 1.7.10/1.8.9
+to the newest releases, year-numbered versions included), with or without a visible window. Use it to test mods and tweakers
 that are meant to work across versions and loaders, such as
 [minecraft-essential](https://github.com/prometheusreengineering/minecraft-essential), on every change. It replaces
 testing each version and loader by hand.
@@ -14,9 +14,9 @@ testing each version and loader by hand.
 
 - **One profile, many clients.** A profile holds the targets (versions × loaders), the mods, and every setting. Edit it
   once and every target uses the change.
-- **Handles everything itself.** Verity downloads Minecraft, assets, libraries, Fabric/Forge/NeoForge (it runs the
-  installers' processors itself) and the right Java runtime for each version into its own data folder. It never reads
-  or writes your `.minecraft`, and by default game processes also get a sandboxed home/`APPDATA`.
+- **Handles everything itself.** Verity downloads Minecraft, assets, libraries, Fabric/Ornithe/Forge/NeoForge (it runs
+  the installers' processors itself) and the right Java runtime for each version into its own data folder. It never
+  reads or writes your `.minecraft`, and by default game processes also get a sandboxed home/`APPDATA`.
 - **Headless or headful.** Headless clients render for real but invisibly: one private Xvfb per client on Linux, or a
   hidden Win32 desktop per client on Windows, with Mesa software OpenGL for machines without a GPU (CI).
 - **Real results.** Your mod reports checks through the tiny `verity-api` (Java 8, no dependencies, safe to shade).
@@ -198,7 +198,7 @@ only where it fits:
 
 | Metadata | Read from | Applies to |
 |---|---|---|
-| `fabric.mod.json` (`depends.minecraft`) | Fabric | Fabric targets |
+| `fabric.mod.json` (`depends.minecraft`) | Fabric | Fabric and Ornithe targets |
 | `META-INF/mods.toml` (`minecraft` versionRange) | Forge 1.13+ | Forge 1.13+, NeoForge 1.20.1 |
 | `META-INF/neoforge.mods.toml`, or `mods.toml` depending on `neoforge` | NeoForge | NeoForge |
 | `mcmod.info` (`mcversion`), `TweakClass`/`FMLCorePlugin` manifest | LaunchWrapper Forge | Forge ≤ 1.12.2 |
@@ -247,7 +247,7 @@ verity profile list | show <p> | new <name> -t MC[:LOADER[:VERSION]] -m PATH [--
                [--select RANGE --loaders a,b --latest-patch] [--select-modrinth PROJECT,...] [--only-with-all-mods]
                [--smoke SECONDS] | rm <p> | import <file> | export <p> <file>
 verity modrinth search <query> | versions <project> [--mc 1.20.1 --loader fabric] [--channel beta]
-verity versions [vanilla|fabric|forge|neoforge] [--mc 1.20.1]
+verity versions [vanilla|fabric|forge|neoforge|ornithe] [--mc 1.20.1]
 verity account login | list | rm <name> | ci-token <name>
 verity cache info | clean [--all] [--meta]
 Global: --home DIR (or VERITY_HOME)
