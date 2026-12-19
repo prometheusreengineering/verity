@@ -34,7 +34,7 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   (`sample.shadow.api`) and changed by their class loaders, so `game_coverage.py` reports it against the classes the
   games ran and the coverage job renames its package back to verity-api's. `coverage_report.py`, `game_coverage.py`,
   `pr_report.py`, `pr-report.yml` and the `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential, minecraft-dawn,
-  prometheus-minecraft, minecraft-lib and jsonproxy (all but `game_coverage.py`, which those two lack): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI). A merge its pull request already
+  minecraft-polyplus, prometheus-minecraft, minecraft-lib and jsonproxy (all but `game_coverage.py`, which those two lack): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI). A merge its pull request already
   tested skips every job (`fkirc/skip-duplicate-actions`).
 - Maven Central sometimes returns HTTP 429. Retry with `--max-workers=2` and a short backoff.
 - Pushing a `vX.Y.Z` tag releases: `release.yml` takes the version from the tag, deploys `verity-api` to
