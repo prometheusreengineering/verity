@@ -29,6 +29,7 @@ testing each version and loader by hand.
 - [Quick start](#quick-start)
 - [Profiles](#profiles)
 - [Reporting results from your mod (verity-api)](#reporting-results-from-your-mod-verity-api)
+- [Prepared clients](#prepared-clients)
 - [Mods from Modrinth](#mods-from-modrinth)
 - [How mods are assigned to targets](#how-mods-are-assigned-to-targets)
 - [Headless mode](#headless-mode)
@@ -150,8 +151,7 @@ A target passes when `finish()` is called and none of its checks failed. It fail
 
 **Getting the API.** Copy the single source file into your mod under your own package, or take `verity-api-<v>.jar`
 from a release (or run `./gradlew :verity-api:publishToMavenLocal`) and shade it. **If you shade it, relocate it** (for example to
-`your.mod.shadow.verity`): on Forge 1.17+ and NeoForge, two jars containing the same package won't load. See
-[docs/integrating-minecraft-essential.md](docs/integrating-minecraft-essential.md) for a Maven example.
+`your.mod.shadow.verity`): on Forge 1.17+ and NeoForge, two jars containing the same package won't load.
 
 `samples/testmod` is a complete universal example: one jar that loads on Fabric, legacy Forge (1.7.10–1.12.2), modern
 Forge and NeoForge without depending on any Minecraft class.

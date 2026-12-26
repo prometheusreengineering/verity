@@ -2,7 +2,7 @@
 
 Verity launches many Minecraft clients (vanilla, Fabric, Forge, NeoForge, Ornithe; 1.7.10 → year-versioned 26.x) in parallel,
 headless or windowed, to test version/loader-independent mods. The mod reports results through `verity-api`. See
-`README.md` for user-facing docs, `CONTRIBUTING.md` for contributors and `docs/integrating-minecraft-essential.md` for the reference integration.
+`README.md` for user-facing docs and `CONTRIBUTING.md` for contributors.
 
 ## Build and test
 

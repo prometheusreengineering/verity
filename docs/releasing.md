@@ -39,8 +39,7 @@ not at release time.
 Before tagging `v2.0.0`:
 
 1. Change every `prometheusreengineering/verity@v1` in `README.md` and `docs/` to `@v2`.
-2. Bump `verity-api`'s version in the Maven example in `docs/integrating-minecraft-essential.md`.
-3. Write the breaking changes and how to migrate at the top of `.github/release-notes/v2.0.0.md`.
+2. Write the breaking changes and how to migrate at the top of `.github/release-notes/v2.0.0.md`.
 
 Then tag `v2.0.0`. The release job creates the `v2` tag. `v1` stays on the last 1.x release, so existing users don't
 break, and they move to `@v2` when they're ready. A fix for 1.x users goes on a branch from the last `v1.Y.Z` tag
