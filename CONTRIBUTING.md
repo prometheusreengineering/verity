@@ -8,7 +8,7 @@ Please use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/
 
 ### Building and testing
 
-Gradle builds everything with a Java 21 toolchain; run it on JDK 21 (Gradle 8 doesn't start on newer ones):
+Gradle builds everything with a Java 25 toolchain; run it on JDK 25:
 
 ```bash
 ./gradlew build                         # all modules + unit tests, with coverage in <module>/build/reports/jacoco
@@ -52,7 +52,7 @@ Locally, keep `-p` at about 3: each client plus Mesa takes several GB.
 
 Write the release notes in `.github/release-notes/v<version>.md` (in [the pattern every release follows](https://github.com/prometheusreengineering/.github/blob/main/RELEASE_NOTES.md)), commit, then push a tag like `v1.3.0` from `main`.
 The release workflow builds and tests that version, deploys `verity-api` to our Maven repository and GitHub Packages,
-creates the GitHub release the action downloads the CLI from, and moves the major tag (`v1`). How to pick the version,
+creates the GitHub release the action downloads the CLI from, and moves the major tag (`v2`). How to pick the version,
 and what counts as breaking: [docs/releasing.md](docs/releasing.md).
 
 ### AI

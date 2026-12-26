@@ -41,7 +41,7 @@ testing each version and loader by hand.
 
 ## Quick start
 
-Verity needs Java 21 to run. Each game client gets its own Java runtime, downloaded automatically: Java 8 for old
+Verity needs Java 25 to run. Each game client gets its own Java runtime, downloaded automatically: Java 8 for old
 versions, 17/21/25 for new ones. On Fabric and Ornithe, a mod that requires a newer Java in `fabric.mod.json`
 (`"depends": { "java": ">=25" }`) gets the oldest Mojang runtime that satisfies it, as Fabric Loader would otherwise
 refuse to start.
@@ -271,7 +271,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mvn -B package            # build your mod
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           # only: "1.8.9,1.20.1-fabric"
@@ -280,7 +280,7 @@ jobs:
 
 The action installs Xvfb/Mesa on Linux, caches the Minecraft/loader/Java downloads between workflow runs, writes a
 results table to the job summary, uploads the reports as an artifact, and fails the job if any target fails.
-It runs the Verity release it was used at: `@v1` takes the newest 1.x.y, `@v1.0.0` exactly that one (override with
+It runs the Verity release it was used at: `@v2` takes the newest 2.x.y, `@v2.0.0` exactly that one (override with
 `version`, or point `jar` at your own build). On Windows it also turns off Defender's real-time scanning for the job, which otherwise scans every file the cache
 restores; set `defender: keep` on self-hosted runners. `.github/workflows/verity.yml` runs Verity's own end-to-end matrix
 with the sample agent and mod (`samples/testmod/verity.json`), and `all-targets.yml` runs every version nightly.
@@ -311,7 +311,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mvn -B package            # the profile's mods must exist
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           mode: prepare
           profile: verity.json
@@ -325,7 +325,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mvn -B package
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           only: ${{ matrix.loader }}
@@ -340,7 +340,7 @@ and works from the current target list, so it keeps up with profiles that select
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           shard: ${{ matrix.shard }}/6
@@ -372,7 +372,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        uses: prometheusreengineering/verity@v1
+        uses: prometheusreengineering/verity@v2
         with:
           mode: plan
           profile: verity.json
@@ -389,7 +389,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mvn -B package            # the profile's mods must exist
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
@@ -405,7 +405,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mvn -B package
-      - uses: prometheusreengineering/verity@v1
+      - uses: prometheusreengineering/verity@v2
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}

@@ -7,7 +7,7 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
 ## Build and test
 
 ```bash
-./gradlew build                        # all modules + unit tests (Java 21 toolchain)
+./gradlew build                        # all modules + unit tests (Java 25 toolchain)
 ./gradlew :verity-core:test --tests '*RunOrchestratorTest*'
 ./gradlew :verity-cli:shadowJar        # verity-cli/build/libs/verity-cli-<v>-all.jar (released as verity-cli.jar; used by the action)
 ./gradlew :samples:testmod:shadowJar :samples:testagent:shadowJar   # sample mod + agent used by the e2e matrices
@@ -38,8 +38,8 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
 - Pushing a `vX.Y.Z` tag releases: `release.yml` takes the version from the tag, deploys `verity-api` to
   `prometheusreengineering/maven` (needs the `MAVEN_REPO_DEPLOY_KEY` secret) and GitHub Packages, creates the
   GitHub release that `action.yml` downloads from (notes from `.github/release-notes/<tag>.md`, else generated), then
-  moves the major tag (`v1`) to it unless it's a pre-release.
-  The action runs the CLI of the ref it was used at (`@v1.0.0` exactly, `@v1` the newest 1.x.y, else latest), read
+  moves the major tag (`v2`) to it unless it's a pre-release.
+  The action runs the CLI of the ref it was used at (`@v2.0.0` exactly, `@v2` the newest 2.x.y, else latest), read
   from `github.action_path`, so a pinned action never runs a CLI from a later, incompatible release. How to pick
   and cut major/minor/patch releases: `docs/releasing.md`.
 - `action.yml` caches: one shared across OSes plus one per OS, keyed by a line-ending-free profile hash (`hashFiles` sees
@@ -120,5 +120,5 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   `@JsonIgnore` on the helper drops the field (see `ModEntry.fromModrinth()`).
 - Tests must be path-separator agnostic (Windows CI runs them): build expected paths with `Path.of(...).toString()`.
   Never put glob characters through `Path.of` (Windows rejects `*`); see `ProfileStore.absolutize`.
-- Code style: match the surrounding code (Java 21 records/switch expressions in core, Java 8 in api/testmod/testagent),
+- Code style: match the surrounding code (Java 25: records/switch expressions in core, Java 8 in api/testmod/testagent),
   sparse comments that explain why, no new dependencies without need (versions in `gradle/libs.versions.toml`).

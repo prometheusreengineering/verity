@@ -26,7 +26,7 @@ body:
     id: version
     attributes:
       label: Verity version
-      description: "`verity --version`, or the action ref you use (e.g. `@v1`)."
+      description: "`verity --version`, or the action ref you use (e.g. `@v2`)."
       placeholder: 1.2.0
     validations:
       required: true
