@@ -88,8 +88,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic # the default one is proprietary, with terms of its own
       - name: Install Xvfb (Linux display tests)
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
@@ -136,8 +138,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic # the default one is proprietary, with terms of its own
       - name: Build
         run: ./gradlew :verity-cli:shadowJar :samples:testmod:shadowJar :samples:testagent:shadowJar --stacktrace
       - name: Upload jars
@@ -149,7 +153,7 @@ jobs:
             samples/testmod/build/libs/verity-testmod-*.jar
             samples/testagent/build/libs/verity-testagent-*.jar
       # Cached by version: Maven Central sometimes answers 404 or 429 to CI.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: jacoco
         with:
           path: jacoco/
@@ -404,7 +408,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: actions/download-artifact@v8
         with:
           name: jars-ubuntu-latest
@@ -469,7 +473,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
