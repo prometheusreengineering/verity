@@ -26,6 +26,10 @@ publishing {
         create<MavenPublication>("maven") {
             artifactId = "verity-api"
             from(components["java"])
+            pom {
+                name = "verity-api"
+                description = project.description
+            }
         }
     }
     // Only release.yml deploys, and it picks a repository per task (see the ordering note there).
