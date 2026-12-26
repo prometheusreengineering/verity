@@ -96,6 +96,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | Setting | Meaning |
 |---|---|
 | `targets[].loaderVersion` | `recommended` (Forge promotion, newest stable Fabric/NeoForge), `latest`, or an exact version |
+| `targets[].client` | A client with its own launcher that you downloaded already: see [Prepared clients](#prepared-clients) |
 | `targets[].select.minecraft` | Version range: `>=1.20`, `1.20.x`, `>=1.16 <1.21`, `~1.20.1`, `[1.8.9,1.12.2]`, `1.8.9 \|\| >=1.21`, `latest`, `*` |
 | `select.latestPatchOnly` / `limit` | Keep only the newest patch of each minor line, and/or the N newest versions |
 | `targets[].os` | Only on these OSes: `linux`, `windows`, `macos`. Empty (default) runs everywhere; a target several entries list runs on every OS any of them allows. Plan mode gives each OS only its own targets, e.g. every version on Linux and only the newest ones on Windows |
@@ -113,6 +114,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `test.timeoutSec` | `Verity.finish()` must be called within this time |
 | `test.vanillaSmokeSec` | A vanilla client that never connects (no agent reports through verity-api) passes after running this long without crashing (0 = require the hook) |
 | `test.retryNativeCrashes` | Run a client once more if it dies of a native fault (access violation, fatal signal or JVM error log) without a Minecraft crash report (default on). CI runners rarely have such crashes; a real bug crashes again. The result's `retriedAfter` says how the first attempt ended, and its logs stay in `targets/<id>/attempt-1/` |
+| `test.launches` | Start each client this many times in the same instance (default 1), so a mod can check what outlasts a restart. `-Dverity.launch` says which launch it is, from 1. Every launch has to pass, and their checks add up; the earlier ones' logs stay in `targets/<id>/launch-<n>/` |
 | `test.smokeSec` | Modded targets pass after running this long without crashing, unless the mod reports through verity-api (0 = the mod must report) |
 | `run.onlyTargetsWithAllMods` | Skip targets where some mod entry has no file. An entry whose own `loaders`/`minecraft` rules exclude the target doesn't count. Skipped targets don't fail the run |
 | `run.maxParallel` | Clients at once. `0` = automatic: half the CPU cores, limited by memory |
@@ -161,6 +163,34 @@ can find game classes by their real names. `samples/testagent` is the example: i
 reaches its main menu, on vanilla and every loader, by sampling the render thread (the thread running
 `net.minecraft.client.main.Main.main`) until a title-screen frame shows up. Verity's own matrices run it next to the
 sample mod, and it checks that the mod loaded.
+
+## Prepared clients
+
+Verity installs Minecraft and its loaders itself. A client with its own launcher (Lunar Client, LabyMod) it can still
+run, once something else has downloaded it: give the target a `client` file.
+
+```json
+{ "targets": [ { "minecraft": "1.21.11", "loader": "fabric", "client": "clients/1.21.11-fabric/client.json" } ] }
+```
+
+The file is in Mojang's version format, plus the Java and the class path:
+
+```json
+{
+  "java": "jre/bin/java",
+  "classpath": ["client.jar", "libraries/a.jar"],
+  "mainClass": "com.example.Main",
+  "mods": "mods",
+  "arguments": {
+    "jvm": ["-Dexample.dir=${client_directory}", "-cp", "${classpath}"],
+    "game": ["--username", "${auth_player_name}", "--accessToken", "${auth_access_token}", "--gameDir", "${game_directory}"]
+  }
+}
+```
+
+Paths are relative to the file's folder, except `mods`, where the profile's mods go in the game directory. The
+arguments take Mojang's placeholders, and `${client_directory}` for that folder. `minecraft` and `loader` only say which
+mods fit. Everything else works as for any target: the account, the display, the checks and the reports.
 
 ## Mods from Modrinth
 

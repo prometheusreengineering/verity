@@ -235,6 +235,10 @@ public final class RunOrchestrator {
         if (p.name == null || p.name.isBlank()) throw new ProfileException("Profile needs a name");
         if (p.jvm.memoryMb < 512) throw new ProfileException("jvm.memoryMb must be at least 512");
         if (p.test.timeoutSec < 10 || p.test.startupTimeoutSec < 10) throw new ProfileException("Timeouts must be at least 10 seconds");
+        if (p.test.launches < 1) throw new ProfileException("test.launches must be at least 1");
+        for (Profile.TargetSpec t : p.targets) if (t.client != null && t.select != null) {
+            throw new ProfileException("A target with a \"client\" can't be a selector");
+        }
         for (Profile.TargetSpec t : p.targets) if (t.os != null) for (String os : t.os) Profile.parseOs(os);
         if (p.display.width < 320 || p.display.height < 240) throw new ProfileException("Display size must be at least 320x240");
         // Minecraft's own range: lower values are raised to 10, and 260 means unlimited.

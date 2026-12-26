@@ -8,6 +8,7 @@ import ing.prometheusreengineer.verity.core.util.McVersion;
 import ing.prometheusreengineer.verity.core.util.Os;
 import ing.prometheusreengineer.verity.core.util.VersionPredicate;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -82,7 +83,9 @@ public final class TargetExpander {
                 LoaderType loader = spec.loader == null ? LoaderType.VANILLA : spec.loader;
                 String mc = spec.minecraft.trim();
                 if (mc.equalsIgnoreCase("latest")) mc = latestFor(loader);
-                ts.add(new Target(mc, loader, loader == LoaderType.VANILLA ? null : spec.loaderVersion));
+                Path client = spec.client == null || spec.client.isBlank() ? null
+                        : profile.baseDir().resolve(spec.client).normalize();
+                ts.add(new Target(mc, loader, loader == LoaderType.VANILLA ? null : spec.loaderVersion, client));
             }
             for (Target t : ts) {
                 out.putIfAbsent(t.id(), t);

@@ -72,6 +72,8 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   `GameEnvironment` strips `VERITY_MSA_REFRESH_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` and `ACTIONS_*` in both launchers
   (`JdkGameProcess`, `Win32HiddenDesktop`). Launch games only through them. The action's `cache: read` restores without
   saving, for `pull_request_target` runs, whose saves would land in the base branch's caches.
+- A target with a `client` file (`PreparedClient`, a `VersionJson` with its own Java and class path) skips every install
+  step: no loader metadata, libraries, assets or natives. Something else downloads it before the run.
 - Minecraft version ordering uses `McVersion` (numeric), never string compare. Version ranges go through
   `VersionPredicate` (Fabric, Maven/mods.toml and selector syntaxes).
 - Downloads go through `Downloader` (sha1/size verify, mirrors, atomic moves). Small metadata goes through `MetaCache`,

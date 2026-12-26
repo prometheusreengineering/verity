@@ -1,13 +1,19 @@
 package ing.prometheusreengineer.verity.core.run;
 
 import ing.prometheusreengineer.verity.core.meta.LoaderType;
+import java.nio.file.Path;
 
 /**
  * One concrete client to run.
  *
  * @param loaderVersion requested loader version spec ({@code null}/latest/recommended or exact); resolved at prepare time
+ * @param client        the file describing a client prepared outside Verity, or {@code null} for one Verity installs
  */
-public record Target(String minecraft, LoaderType loader, String loaderVersion) {
+public record Target(String minecraft, LoaderType loader, String loaderVersion, Path client) {
+    public Target(String minecraft, LoaderType loader, String loaderVersion) {
+        this(minecraft, loader, loaderVersion, null);
+    }
+
     /** Stable id used for folders and reports, e.g. {@code 1.20.1-fabric}. */
     public String id() {
         String base = minecraft + "-" + loader.id();
