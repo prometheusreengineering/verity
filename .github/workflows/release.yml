@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    # Full versions only: the moving major tag (v1) that the release job pushes must not release again.
+    # Full versions only: the moving major tag (v2) that the release job pushes must not release again.
     tags: ["v*.*.*"]
 
 concurrency:
@@ -13,7 +13,15 @@ permissions:
   contents: read
 
 jobs:
+  # A release reaches every workflow on the major tag, so only a commit on main can be one.
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: prometheusreengineering/.github/release-check@v1
+
   package:
+    needs: check
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -25,8 +33,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic # the default one is proprietary, with terms of its own
       # Both OSes build and test; the jars are the same everywhere, so only Linux uploads them.
       - name: Build and test
         shell: bash
@@ -57,8 +67,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic # the default one is proprietary, with terms of its own
       - uses: actions/checkout@v7
         with:
           repository: prometheusreengineering/maven
@@ -116,7 +128,7 @@ jobs:
           notes=".github/release-notes/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then echo "path=$notes" >> "$GITHUB_OUTPUT"; fi
           echo "title=Verity ${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: dist/*
           name: ${{ steps.notes.outputs.title }}
@@ -124,7 +136,7 @@ jobs:
           generate_release_notes: ${{ steps.notes.outputs.path == '' }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ steps.latest.outputs.make }}
-      # Actions users pin @v1; the action then runs the newest v1.x.y CLI. Pre-releases (v1.1.0-rc1) don't move it.
+      # Actions users pin @v2; the action then runs the newest v2.x.y CLI. Pre-releases (v2.1.0-rc1) don't move it.
       # Through the REST API: GitHub refuses a git push of a ref that brings in workflow files from the job's token
       # ("without `workflows` permission"). If the API refuses too, the release still stands; move the tag by hand.
       - name: Move the major tag
