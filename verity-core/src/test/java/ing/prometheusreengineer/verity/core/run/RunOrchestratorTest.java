@@ -222,6 +222,10 @@ class RunOrchestratorTest {
         RunOptions opts = new RunOptions();
         opts.displayProvider = NO_DISPLAY;
         opts.reportDir = tmp.resolve("report");
+        // Left by an earlier run into the same report folder.
+        Path stale = opts.reportDir.resolve("targets/fake-client-fabric/launch-1/output.log");
+        Files.createDirectories(stale.getParent());
+        Files.writeString(stale, "stale");
         TargetResult result = new RunOrchestrator(context(home)).start(p, opts, new RunListener() {
         }).report().get(120, TimeUnit.SECONDS).results.get(0);
 
@@ -232,7 +236,7 @@ class RunOrchestratorTest {
         assertThat(result.attachments).hasSize(2);
         assertThat(opts.reportDir.resolve(result.attachments.get(0))).hasContent("1");
         assertThat(opts.reportDir.resolve(result.attachments.get(1))).hasContent("2");
-        assertThat(opts.reportDir.resolve("targets/fake-client-fabric/launch-1/output.log")).exists();
+        assertThat(stale).content().isNotEqualTo("stale");
 
         opts.prepareOnly = true;
         assertThat(new RunOrchestrator(context(home)).start(p, opts, new RunListener() {

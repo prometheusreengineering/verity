@@ -353,6 +353,8 @@ public final class ClientSession {
 
     private void moveReport(String folder) throws IOException {
         Path keep = reportDir.resolve(folder);
+        // An earlier run into the same report folder may have left one.
+        FileUtil.deleteRecursively(keep);
         Files.createDirectories(keep);
         try (var files = Files.list(reportDir)) {
             for (Path f : files.toList()) {
