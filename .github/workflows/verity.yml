@@ -84,7 +84,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Gradle 8 runs on 21 at the newest; the toolchain is 21 too.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -112,11 +111,11 @@ jobs:
         with:
           name: unit-test-reports-${{ matrix.os }}
           path: "**/build/reports/tests/"
-      # What the coverage job reports the unit tests and the CLI against: the jar's classes are these, unchanged.
+      # What the coverage job reports each system's unit tests against: coverage data only matches the exact class files
+      # that ran. The CLI is reported against Linux's.
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
         with:
-          name: classes
+          name: classes-${{ runner.os == 'Linux' && 'linux' || 'windows' }}
           path: |
             verity-api/build/classes/java/main/
             verity-core/build/classes/java/main/
@@ -456,7 +455,7 @@ jobs:
           if-no-files-found: warn
 
   # One report from every run: the unit tests on Linux and Windows and the CLI in the e2e jobs, merged by source line
-  # (coverage_report.py), all against the modules' own classes. The job summary and the coverage-summary artifact hold
+  # (coverage_report.py), each against the classes its system built. The job summary and the coverage-summary artifact hold
   # the totals, the per-file table and the pull request's changed lines left uncovered; coverage-report is the HTML.
   # Report only: it never fails.
   coverage:
@@ -477,7 +476,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
-          pattern: "{classes,jacoco,unit-*,games-*,cli-commands}"
+          pattern: "{classes-*,jacoco,unit-*,games-*,cli-commands}"
       - name: Report
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -485,18 +484,18 @@ jobs:
         run: |
           cli=artifacts/jacoco/jacococli.jar
           mkdir -p reports coverage-summary coverage-report
-          classes=()
-          for module in verity-api verity-core verity-cli; do
-            [ -d "artifacts/classes/$module/build/classes/java/main" ] && classes+=(--classfiles "artifacts/classes/$module/build/classes/java/main")
-          done
-          [ ${#classes[@]} -gt 0 ] || { echo "::warning::No classes: the build failed"; exit 0; }
+          [ -d artifacts/classes-linux ] || { echo "::warning::No classes: the build failed"; exit 0; }
           sources=()
           for root in ${SOURCES//,/ }; do sources+=(--sourcefiles "$root"); done
           runs=()
-          # name, file name, exec files...
+          # name, file name, classes, exec files...
           report() {
-            local name="$1" file="$2"; shift 2
+            local name="$1" file="$2" modules="$3" module classes=(); shift 3
             [ $# -gt 0 ] || { echo "::warning::No coverage data for $name"; return; }
+            for module in verity-api verity-core verity-cli; do
+              if [ -d "$modules/$module/build/classes/java/main" ]; then classes+=(--classfiles "$modules/$module/build/classes/java/main"); fi
+            done
+            [ ${#classes[@]} -gt 0 ] || { echo "::warning::No classes for $name"; return; }
             java -jar "$cli" merge "$@" --destfile "reports/$file.exec" > /dev/null
             java -jar "$cli" report "reports/$file.exec" "${classes[@]}" "${sources[@]}" \
               --xml "reports/$file.xml" --html "coverage-report/$file" --name "$name" 2>&1 | tee "reports/$file.log"
@@ -508,10 +507,10 @@ jobs:
           shopt -s nullglob
           linux=(artifacts/unit-linux/*/build/jacoco/test.exec); windows=(artifacts/unit-windows/*/build/jacoco/test.exec)
           e2e=(artifacts/games-*/cli.exec); commands=(artifacts/cli-commands/cli.exec)
-          report "Unit (Linux)" unit-linux "${linux[@]}"
-          report "Unit (Windows)" unit-windows "${windows[@]}"
-          report "E2E CLI (${#e2e[@]} jobs)" e2e "${e2e[@]}"
-          report "CLI commands" commands "${commands[@]}"
+          report "Unit (Linux)" unit-linux artifacts/classes-linux "${linux[@]}"
+          report "Unit (Windows)" unit-windows artifacts/classes-windows "${windows[@]}"
+          report "E2E CLI (${#e2e[@]} jobs)" e2e artifacts/classes-linux "${e2e[@]}"
+          report "CLI commands" commands artifacts/classes-linux "${commands[@]}"
           # verity-api in the games: the sample mod's relocated copy, against the classes each job's games ran, then
           # named back to verity-api's package so it merges with the unit tests' lines.
           games=(artifacts/games-*/)
