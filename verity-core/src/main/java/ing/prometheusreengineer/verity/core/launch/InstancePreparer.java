@@ -2,6 +2,7 @@ package ing.prometheusreengineer.verity.core.launch;
 
 import ing.prometheusreengineer.verity.core.install.InstalledVersion;
 import ing.prometheusreengineer.verity.core.install.Libraries;
+import ing.prometheusreengineer.verity.core.install.PreparedClient;
 import ing.prometheusreengineer.verity.core.meta.LoaderType;
 import ing.prometheusreengineer.verity.core.profile.Profile;
 import ing.prometheusreengineer.verity.core.profile.ProfileException;
@@ -59,7 +60,8 @@ public final class InstancePreparer {
         Files.createDirectories(l.homeDir());
 
         // Mods are always replaced so a rebuilt jar is picked up even when the instance is kept.
-        Path modsDir = l.gameDir().resolve("mods");
+        Path modsDir = l.gameDir().resolve(version.version() instanceof PreparedClient c ? c.mods : "mods").normalize();
+        if (!modsDir.startsWith(l.gameDir())) throw new ProfileException("Mods folder outside the game directory: " + modsDir);
         FileUtil.deleteRecursively(modsDir);
         Files.createDirectories(modsDir);
         for (Path mod : mods) Files.copy(mod, modsDir.resolve(mod.getFileName()), StandardCopyOption.REPLACE_EXISTING);

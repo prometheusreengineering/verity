@@ -14,6 +14,7 @@ import ing.prometheusreengineer.verity.core.install.GameInstaller;
 import ing.prometheusreengineer.verity.core.install.InstalledVersion;
 import ing.prometheusreengineer.verity.core.install.Installer;
 import ing.prometheusreengineer.verity.core.install.Libraries;
+import ing.prometheusreengineer.verity.core.install.PreparedClient;
 import ing.prometheusreengineer.verity.core.launch.InstancePreparer;
 import ing.prometheusreengineer.verity.core.launch.LaunchCommandBuilder;
 import ing.prometheusreengineer.verity.core.launch.LaunchRequest;
@@ -56,6 +57,9 @@ public final class ClientSession {
     /** Path to Mojang's client mappings (official → obfuscated names), set for vanilla 1.14.4+. */
     public static final String PROP_MAPPINGS = "verity.mappings";
 
+    /** Which launch of {@link Profile.Test#launches} the game is in, from 1. */
+    public static final String PROP_LAUNCH = "verity.launch";
+
     private final LaunchAccount account;
     private final List<Path> mods;
     private final List<Path> agents;
@@ -68,6 +72,9 @@ public final class ClientSession {
     private final InstallBarrier barrier;
     private final AtomicBoolean installReported = new AtomicBoolean();
     private volatile long launchedAt;
+    /** Which of the profile's {@code test.launches} this is, from 1, and how many checks the ones before it reported. */
+    private int launch = 1;
+    private int launchChecks;
 
     private final TargetResult result = new TargetResult();
     private final List<CheckResult> checks = Collections.synchronizedList(new ArrayList<>());
@@ -157,6 +164,7 @@ public final class ClientSession {
      * needs Java 25.
      */
     private Path javaFor(InstalledVersion version) throws Exception {
+        if (version.version() instanceof PreparedClient client) return client.javaExecutable();
         int required = 0;
         String by = null;
         if (target.loader() == LoaderType.FABRIC || target.loader() == LoaderType.ORNITHE) {
@@ -195,8 +203,9 @@ public final class ClientSession {
             if (outcome.isDone()) return finish(Status.CANCELLED, "Cancelled", start);
 
             setStatus(Status.PREPARING, "Installing");
+            if (prepareOnly && target.client() != null) return finish(Status.PREPARED, "Prepared outside Verity", start);
             String loaderVersion = null;
-            if (target.loader() != LoaderType.VANILLA) {
+            if (target.loader() != LoaderType.VANILLA && target.client() == null) {
                 loaderVersion = installer.context().meta().loader(target.loader()).resolve(target.minecraft(), target.loaderVersion());
                 result.loaderVersion = loaderVersion;
             }
@@ -204,10 +213,19 @@ public final class ClientSession {
                 progress().stage("Downloading " + downloads.size() + " mod" + (downloads.size() == 1 ? "" : "s"));
                 installer.context().downloader().downloadAll(downloads, progress());
             }
-            InstalledVersion version = installer.install(target.minecraft(), target.loader(), loaderVersion, progress());
-            // Only launches need assets, and prepare jobs fill caches that don't hold them.
-            GameInstaller.AssetFolders assets = prepareOnly ? null
-                    : installer.game().assets(version.version(), profile.run.assets == Profile.Assets.FULL, progress());
+            InstalledVersion version;
+            GameInstaller.AssetFolders assets;
+            if (target.client() != null) {
+                PreparedClient client = PreparedClient.read(target.client());
+                version = new InstalledVersion(target.minecraft(), client, null);
+                Path folder = client.directory().resolve("assets");
+                assets = new GameInstaller.AssetFolders(folder, folder, null);
+            } else {
+                version = installer.install(target.minecraft(), target.loader(), loaderVersion, progress());
+                // Only launches need assets, and prepare jobs fill caches that don't hold them.
+                assets = prepareOnly ? null
+                        : installer.game().assets(version.version(), profile.run.assets == Profile.Assets.FULL, progress());
+            }
             installDone();
             Path java = javaFor(version);
             if (Os.current() == Os.WINDOWS && display instanceof Win32HiddenDesktop && Win32HiddenDesktop.usesMesa(profile.display)) {
@@ -234,20 +252,11 @@ public final class ClientSession {
             launchPermits.acquire();
             try {
                 if (outcome.isDone()) return finish(Status.CANCELLED, "Cancelled", start);
-                Attempt a = launchAndSupervise(version, java, assets);
-                if (a.status() == Status.CRASHED && profile.test.retryNativeCrashes && !cancelled
-                        && nativeFault(result.exitCode, crashes)) {
-                    // Rare native faults on CI runners (Windows access violations, a SIGBUS loading a native library)
-                    // that don't come back: run it once more rather than fail on them. A real bug crashes twice.
-                    String first = a.message();
-                    startNextAttempt();
-                    listener.targetLog(target, "[verity] Native crash without a Minecraft crash report (" + first
-                            + "); retrying once. The first attempt's logs are in attempt-1/");
-                    a = launchAndSupervise(version, java, assets);
-                    result.retriedAfter = first;
-                    String note = a.status() == Status.PASSED ? " (passed on retry; the first attempt crashed natively: "
-                            : " (on retry; the first attempt crashed natively: ";
-                    a = new Attempt(a.status(), a.message() + note + first + ")");
+                Attempt a = launch(version, java, assets);
+                while (a.status() == Status.PASSED && launch < profile.test.launches && !cancelled) {
+                    keepLaunch();
+                    listener.targetLog(target, "[verity] Launch " + launch + " of " + profile.test.launches);
+                    a = launch(version, java, assets);
                 }
                 return finish(a.status(), a.message(), start);
             } finally {
@@ -268,6 +277,26 @@ public final class ClientSession {
             // A session that ends before or during its install must not hold back the others.
             installDone();
         }
+    }
+
+    /** Launches the client once, and once more if it died of a native fault. */
+    private Attempt launch(InstalledVersion version, Path java, GameInstaller.AssetFolders assets) throws Exception {
+        Attempt a = launchAndSupervise(version, java, assets);
+        if (a.status() == Status.CRASHED && profile.test.retryNativeCrashes && !cancelled
+                && nativeFault(result.exitCode, crashes)) {
+            // Rare native faults on CI runners (Windows access violations, a SIGBUS loading a native library)
+            // that don't come back: run it once more rather than fail on them. A real bug crashes twice.
+            String first = a.message();
+            startNextAttempt();
+            listener.targetLog(target, "[verity] Native crash without a Minecraft crash report (" + first
+                    + "); retrying once. The first attempt's logs are in attempt-" + launch + "/");
+            a = launchAndSupervise(version, java, assets);
+            result.retriedAfter = first;
+            String note = a.status() == Status.PASSED ? " (passed on retry; the first attempt crashed natively: "
+                    : " (on retry; the first attempt crashed natively: ";
+            a = new Attempt(a.status(), a.message() + note + first + ")");
+        }
+        return a;
     }
 
     private void installDone() {
@@ -296,29 +325,50 @@ public final class ClientSession {
         return exit == 132 || exit == 134 || exit == 135 || exit == 136 || exit == 139;
     }
 
-    /** Moves the attempt's files to {@code attempt-1/} and forgets what it reported. */
+    /** Moves the attempt's files to {@code attempt-<launch>/} and forgets what it reported. */
     private void startNextAttempt() throws IOException {
-        Path keep = reportDir.resolve("attempt-1");
+        moveReport("attempt-" + launch);
+        checks.subList(launchChecks, checks.size()).clear();
+        verityLog.clear();
+        crashes = List.of();
+        result.crashReports.clear();
+        synchronized (result) {
+            result.attachments.clear();
+        }
+        resetClient();
+    }
+
+    /** Moves the launch's files to {@code launch-<n>/} and gets ready for the next, whose checks add to its own. */
+    private void keepLaunch() throws IOException {
+        String folder = "launch-" + launch;
+        moveReport(folder);
+        String base = "targets/" + target.id() + "/";
+        synchronized (result) {
+            result.attachments.replaceAll(a -> base + folder + a.substring(base.length() - 1));
+        }
+        launch++;
+        launchChecks = checks.size();
+        resetClient();
+    }
+
+    private void moveReport(String folder) throws IOException {
+        Path keep = reportDir.resolve(folder);
         Files.createDirectories(keep);
         try (var files = Files.list(reportDir)) {
             for (Path f : files.toList()) {
-                if (!f.getFileName().toString().startsWith("attempt-")) Files.move(f, keep.resolve(f.getFileName()));
+                if (!f.getFileName().toString().matches("(attempt|launch)-\\d+")) Files.move(f, keep.resolve(f.getFileName()));
             }
         }
-        checks.clear();
-        verityLog.clear();
+    }
+
+    private void resetClient() {
         synchronized (tail) {
             tail.clear();
         }
         connected.set(false);
         failedBackends.clear();
         backendUp = false;
-        crashes = List.of();
         result.exitCode = null;
-        result.crashReports.clear();
-        synchronized (result) {
-            result.attachments.clear();
-        }
         CompletableFuture<String> next = new CompletableFuture<>();
         outcome = next;
         if (cancelled) next.complete("cancel");
@@ -328,14 +378,17 @@ public final class ClientSession {
         launchedAt = System.currentTimeMillis();
         setStatus(Status.LAUNCHING, "Preparing instance");
         Rule.Environment env = Rule.Environment.current();
-        List<Libraries.Resolved> libs = Libraries.resolve(version.version(), env, installer.context().home().libraries());
-        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance, profile, target.loader(),
+        PreparedClient client = version.version() instanceof PreparedClient c ? c : null;
+        List<Libraries.Resolved> libs = client != null ? List.of()
+                : Libraries.resolve(version.version(), env, installer.context().home().libraries());
+        InstancePreparer.Layout layout = InstancePreparer.prepare(instanceRoot, freshInstance && launch == 1, profile, target.loader(),
                 target.minecraft(), mods, version, libs, assets.resources());
         result.instanceDir = layout.root().toString();
 
         List<Path> classpath = new ArrayList<>();
         for (Libraries.Resolved r : libs) if (!r.natives()) classpath.add(r.path());
-        classpath.add(version.clientJar());
+        if (client != null) classpath.addAll(client.classpathFiles());
+        else classpath.add(version.clientJar());
 
         HookListener hookListener = new SessionHookListener();
         String token = hook.register(hookListener);
@@ -345,6 +398,7 @@ public final class ClientSession {
             sysProps.put(Verity.PROP_PORT, String.valueOf(hook.port()));
             sysProps.put(Verity.PROP_TOKEN, token);
             sysProps.put(Verity.PROP_TARGET, target.id());
+            sysProps.put(PROP_LAUNCH, String.valueOf(launch));
             if (profile.run.isolateHome) sysProps.put("user.home", layout.homeDir().toString());
             // Vanilla's classes are obfuscated; Mojang's mappings (1.14.4+) let an agent find a class by its real name.
             Path mappings = installer.game().clientMappings(target.minecraft());
@@ -355,8 +409,10 @@ public final class ClientSession {
             for (Path a : agents) jvmArgs.add("-javaagent:" + a.toAbsolutePath());
             jvmArgs.addAll(profile.jvm.args);
 
-            LaunchRequest req = new LaunchRequest(version, java, layout.gameDir(), layout.nativesDir(),
-                    installer.context().home().libraries(), assets.root(), assets.gameAssets(), installer.game().loggingConfig(version.version()),
+            LaunchRequest req = new LaunchRequest(version, java, layout.gameDir(),
+                    client != null ? client.directory().resolve("natives") : layout.nativesDir(),
+                    client != null ? client.directory().resolve("libraries") : installer.context().home().libraries(),
+                    assets.root(), assets.gameAssets(), client != null ? null : installer.game().loggingConfig(version.version()),
                     classpath, account, profile.jvm.memoryMb, profile.display.width, profile.display.height,
                     jvmArgs, profile.game.args, sysProps);
             List<String> cmd = LaunchCommandBuilder.build(req, env);

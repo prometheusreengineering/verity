@@ -1,5 +1,6 @@
 package ing.prometheusreengineer.verity.core.launch;
 
+import ing.prometheusreengineer.verity.core.install.PreparedClient;
 import ing.prometheusreengineer.verity.core.meta.Argument;
 import ing.prometheusreengineer.verity.core.meta.Rule;
 import ing.prometheusreengineer.verity.core.meta.VersionJson;
@@ -133,6 +134,7 @@ public final class LaunchCommandBuilder {
         m.put("launcher_version", "0.1");
         m.put("library_directory", r.libraryDir().toString());
         m.put("classpath_separator", os.classpathSeparator());
+        if (v instanceof PreparedClient client) m.put("client_directory", client.directory().toString());
         LinkedHashSet<String> cp = new LinkedHashSet<>();
         for (Path p : r.classpath()) cp.add(p.toString());
         m.put("classpath", String.join(os.classpathSeparator(), cp));

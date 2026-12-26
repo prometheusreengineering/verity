@@ -43,6 +43,12 @@ public class Profile {
         public LoaderType loader;
         /** {@code latest}, {@code recommended} (default) or an exact loader version. */
         public String loaderVersion;
+        /**
+         * A client Verity doesn't install itself, already downloaded: the path of the JSON file that describes it
+         * ({@link ing.prometheusreengineer.verity.core.install.PreparedClient}). {@code minecraft} and {@code loader}
+         * still say what it is, for the mods' rules.
+         */
+        public String client;
         public Selector select;
         public boolean enabled = true;
         /**
@@ -266,6 +272,12 @@ public class Profile {
          * crashes again. The result records the first attempt in {@code retriedAfter}.
          */
         public boolean retryNativeCrashes = true;
+        /**
+         * Start each client this many times, one after the other in the same instance, so a mod can check what's still
+         * there after a restart. {@code verity.launch} tells it which launch it's in, from 1. Every launch must pass;
+         * the first that doesn't is the last.
+         */
+        public int launches = 1;
         /**
          * Smoke test for modded targets: a client that has not connected through verity-api passes once it has run
          * this long without crashing. 0 = modded targets must report through verity-api.

@@ -16,6 +16,7 @@ import ing.prometheusreengineer.verity.core.profile.Profile;
 import ing.prometheusreengineer.verity.core.report.Reports;
 import ing.prometheusreengineer.verity.core.util.Hashing;
 import ing.prometheusreengineer.verity.core.util.Json;
+import ing.prometheusreengineer.verity.core.util.Os;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -191,6 +192,58 @@ class RunOrchestratorTest {
         p.test.shutdownGraceSec = 1;
         p.test.vanillaSmokeSec = 4;
         return p;
+    }
+
+    /** A client with its own launcher, already downloaded, started twice in one instance. */
+    @Test
+    void runsAPreparedClientAsOftenAsAsked() throws Exception {
+        VerityHome home = new VerityHome(tmp.resolve("home")).ensureCreated();
+        Path folder = Files.createDirectories(tmp.resolve("clients/fabric"));
+        Files.copy(clientJar(), folder.resolve("client.jar"));
+        ObjectNode client = Json.MAPPER.createObjectNode();
+        client.put("java", Path.of(System.getProperty("java.home"), "bin",
+                Os.current() == Os.WINDOWS ? "java.exe" : "java").toString());
+        client.put("mainClass", FakeGame.class.getName());
+        client.put("mods", "loader/mods");
+        client.putArray("classpath").add("client.jar");
+        ObjectNode arguments = client.putObject("arguments");
+        arguments.putArray("jvm").add("-Dfake.folder=${client_directory}").add("-cp").add("${classpath}");
+        arguments.putArray("game").add("--version").add("${version_name}").add("--gameDir").add("${game_directory}");
+        Files.write(folder.resolve("client.json"), Json.MAPPER.writeValueAsBytes(client));
+
+        Profile p = fakeProfile(home);
+        Profile.TargetSpec target = Profile.TargetSpec.of("fake-client", LoaderType.FABRIC);
+        target.client = "clients/fabric/client.json";
+        p.targets.add(target);
+        Profile.ModEntry mod = Profile.ModEntry.of(TestJars.jar(tmp.resolve("mods/universal.jar"), Map.of("a.txt", "x")).toString());
+        mod.match = Profile.Match.ALWAYS;
+        p.mods.add(mod);
+        p.test.launches = 2;
+        RunOptions opts = new RunOptions();
+        opts.displayProvider = NO_DISPLAY;
+        opts.reportDir = tmp.resolve("report");
+        TargetResult result = new RunOrchestrator(context(home)).start(p, opts, new RunListener() {
+        }).report().get(120, TimeUnit.SECONDS).results.get(0);
+
+        assertThat(result.status).as(result.message).isEqualTo(Status.PASSED);
+        assertThat(result.id).isEqualTo("fake-client-fabric");
+        assertThat(result.checks).extracting(CheckResult::name).containsExactly("launch 1", "mod installed", "folder " + folder,
+                "launch 2 finds launch 1", "mod installed", "folder " + folder);
+        assertThat(result.attachments).hasSize(2);
+        assertThat(opts.reportDir.resolve(result.attachments.get(0))).hasContent("1");
+        assertThat(opts.reportDir.resolve(result.attachments.get(1))).hasContent("2");
+        assertThat(opts.reportDir.resolve("targets/fake-client-fabric/launch-1/output.log")).exists();
+
+        opts.prepareOnly = true;
+        assertThat(new RunOrchestrator(context(home)).start(p, opts, new RunListener() {
+        }).report().get(120, TimeUnit.SECONDS).results).allMatch(r -> r.status == Status.PREPARED);
+
+        opts.prepareOnly = false;
+        Files.delete(folder.resolve("client.json"));
+        result = new RunOrchestrator(context(home)).start(p, opts, new RunListener() {
+        }).report().get(120, TimeUnit.SECONDS).results.get(0);
+        assertThat(result.status).isEqualTo(Status.ERROR);
+        assertThat(result.message).contains("client.json").contains("not found");
     }
 
     private InstallContext context(VerityHome home) {

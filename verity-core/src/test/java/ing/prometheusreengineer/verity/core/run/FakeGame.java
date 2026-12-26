@@ -85,6 +85,20 @@ public class FakeGame {
                 Verity.finish();
                 Thread.sleep(60_000);
             }
+            case "fake-client" -> {
+                // A prepared client: what the first launch leaves behind is there for the second.
+                Path saved = Path.of(gameDir, "saved.txt");
+                String launch = System.getProperty("verity.launch");
+                Verity.pass("launch " + launch + (Files.exists(saved) ? " finds " + Files.readString(saved) : ""));
+                Verity.attach("launch.txt", launch.getBytes());
+                Files.writeString(saved, "launch " + launch);
+                Path wanted = Path.of(gameDir, "loader", "mods", "universal.jar");
+                if (Files.exists(wanted)) Verity.pass("mod installed");
+                else Verity.fail("mod installed", wanted + " missing");
+                Verity.pass("folder " + System.getProperty("fake.folder"));
+                Verity.finish();
+                Thread.sleep(60_000);
+            }
             case "fake-idle" -> Thread.sleep(60_000); // vanilla-like: never talks to Verity
             case "fake-nobackend" -> {
                 // 26.3+ with no working renderer: both backends fail, then the game waits on a dialog forever.
