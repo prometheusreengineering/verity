@@ -3,7 +3,7 @@
 Verity launches many Minecraft clients **in parallel** (vanilla, Fabric, Forge, NeoForge and Ornithe, from 1.7.10/1.8.9
 to the newest releases, year-numbered versions included), with or without a visible window. Use it to test mods and tweakers
 that are meant to work across versions and loaders, such as
-[minecraft-essential](https://github.com/prometheusreengineering/minecraft-essential), on every change. It replaces
+[essential](https://github.com/prometheusreengineering/essential), on every change. It replaces
 testing each version and loader by hand.
 
 [![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/verity/total?style=for-the-badge)](https://github.com/prometheusreengineering/verity/releases/)
@@ -51,7 +51,7 @@ refuse to start.
 # verity-cli.jar from a release, or build it: ./gradlew :verity-cli:shadowJar
 java -jar verity-cli.jar profile new essential \
   -t 1.8.9:forge -t 1.12.2:forge -t 1.20.1:fabric -t 1.20.1:forge -t 1.21.1:neoforge \
-  -m "/path/to/minecraft-essential/target/prometheus-*.jar" -m /path/to/essential-jars/
+  -m "/path/to/essential/target/prometheus-*.jar" -m /path/to/essential-jars/
 java -jar verity-cli.jar plan essential -v     # which jar goes where (dry run)
 java -jar verity-cli.jar run essential         # run everything in parallel
 ```

@@ -23,7 +23,7 @@ class ModResolverTest {
 
     @BeforeEach
     void jars() throws Exception {
-        // Like minecraft-essential: one jar with Fabric metadata + LaunchWrapper tweaker + mcmod.info
+        // Like essential: one jar with Fabric metadata + LaunchWrapper tweaker + mcmod.info
         universal = TestJars.jar(tmp.resolve("build/libs/prometheus-1.6.1.jar"), Map.of(
                 "fabric.mod.json", "{\"schemaVersion\":1,\"id\":\"prometheus\",\"version\":\"1.6.1\",\"depends\":{\"minecraft\":\">=1.16\"}}",
                 "mcmod.info", "[{\"modid\":\"prometheus\",\"name\":\"Prometheus\",\"mcversion\":\"${mcversion}\"}]"),

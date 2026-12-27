@@ -7,7 +7,7 @@ All runs used the standard free-plan runners (`ubuntu-latest` and `windows-lates
 display with Mesa software rendering. Times are wall-clock minutes from the GitHub API. "Whole run" means from the
 first job's start to the last job's end, so it includes queueing between jobs. Unless a row says otherwise, numbers
 come from the GitHub API and the saved `report.json` files, re-checked on 2026-11-07. Run IDs link to
-`prometheusreengineering/verity` (V) or `prometheusreengineering/minecraft-essential` (E).
+`prometheusreengineering/verity` (V) or `prometheusreengineering/essential` (E).
 
 ## Summary
 
@@ -180,16 +180,16 @@ CPU averaged 71–93% at every level, and the lowest available memory went from 
 between 4 and 7 clients are within run-to-run noise: the runner is CPU-bound, and more clients only share it. Verity
 uses 6 on Linux and 5 on Windows.
 
-Runs (E): 3 clients [42337456527](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42337456527),
-[42338735509](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42338735509); 4
-[42339477360](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42339477360),
-[42340202534](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42340202534); 5
-[42340889950](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42340889950),
-[42341589817](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42341589817); 6
-[42342276420](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42342276420),
-[42343000015](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42343000015); 7 (Linux only)
-[42343730680](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42343730680),
-[42344267946](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42344267946).
+Runs (E): 3 clients [42337456527](https://github.com/prometheusreengineering/essential/actions/runs/42337456527),
+[42338735509](https://github.com/prometheusreengineering/essential/actions/runs/42338735509); 4
+[42339477360](https://github.com/prometheusreengineering/essential/actions/runs/42339477360),
+[42340202534](https://github.com/prometheusreengineering/essential/actions/runs/42340202534); 5
+[42340889950](https://github.com/prometheusreengineering/essential/actions/runs/42340889950),
+[42341589817](https://github.com/prometheusreengineering/essential/actions/runs/42341589817); 6
+[42342276420](https://github.com/prometheusreengineering/essential/actions/runs/42342276420),
+[42343000015](https://github.com/prometheusreengineering/essential/actions/runs/42343000015); 7 (Linux only)
+[42343730680](https://github.com/prometheusreengineering/essential/actions/runs/42343730680),
+[42344267946](https://github.com/prometheusreengineering/essential/actions/runs/42344267946).
 
 ## Shards (2026-11-07)
 
@@ -208,18 +208,18 @@ spends a fixed couple of minutes on setup and cache restore. One Windows client 
 `1.16.5-fabric` `0xC0000005` access violation, with no crash report and no known cause; it hasn't been seen in any
 other run, including the 127-target ones).
 
-Runs (E): 4 [42349700710](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42349700710),
-[42350617130](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42350617130); 6
-[42351193262](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42351193262),
-[42351640061](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42351640061); 9
-[42352155490](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42352155490),
-[42352655808](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42352655808).
+Runs (E): 4 [42349700710](https://github.com/prometheusreengineering/essential/actions/runs/42349700710),
+[42350617130](https://github.com/prometheusreengineering/essential/actions/runs/42350617130); 6
+[42351193262](https://github.com/prometheusreengineering/essential/actions/runs/42351193262),
+[42351640061](https://github.com/prometheusreengineering/essential/actions/runs/42351640061); 9
+[42352155490](https://github.com/prometheusreengineering/essential/actions/runs/42352155490),
+[42352655808](https://github.com/prometheusreengineering/essential/actions/runs/42352655808).
 
 ## Cache layouts (2026-11-07)
 
 Essential's 34 targets, one job per loader and OS, before the clients per runner were tuned. Each layout was run cold (no Verity
-cache) then warm. All runs are attempts of E [42323792763](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42323792763).
-The baseline is E [42321576623](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42321576623),
+cache) then warm. All runs are attempts of E [42323792763](https://github.com/prometheusreengineering/essential/actions/runs/42323792763).
+The baseline is E [42321576623](https://github.com/prometheusreengineering/essential/actions/runs/42321576623),
 the first run with the old layout of one cache per job, all of them empty.
 
 | Layout | Attempt | Whole run | Prepare L / W | Fabric L / W | Forge L / W | NeoForge L / W |
@@ -245,7 +245,7 @@ What this shows:
   stored once for both OSes.
 
 With 6 Linux and 5 Windows clients, the three-cache layout ran cold in 13.6 minutes
-(E [42344862596](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42344862596)).
+(E [42344862596](https://github.com/prometheusreengineering/essential/actions/runs/42344862596)).
 
 ### Install times
 
@@ -290,7 +290,7 @@ window.
 Clients that don't crash take minutes per target (110–250 s for the newest versions on Apple Silicon), and the free
 plan allows only 5 macOS jobs at once. Runs: V [42349356132](https://github.com/prometheusreengineering/verity/actions/runs/42349356132),
 V [42351036706](https://github.com/prometheusreengineering/verity/actions/runs/42351036706),
-E [42351595070](https://github.com/prometheusreengineering/minecraft-essential/actions/runs/42351595070) (Essential).
+E [42351595070](https://github.com/prometheusreengineering/essential/actions/runs/42351595070) (Essential).
 Each is a single run.
 
 ## Local (Windows desktop)
