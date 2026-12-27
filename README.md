@@ -6,11 +6,11 @@ that are meant to work across versions and loaders, such as
 [minecraft-essential](https://github.com/prometheusreengineering/minecraft-essential), on every change. It replaces
 testing each version and loader by hand.
 
-[![Download Count](https://raw.githubusercontent.com/prometheusreengineering/.github/badges/verity/downloads.svg)](https://github.com/prometheusreengineering/verity/releases/)
-[![Discord](https://raw.githubusercontent.com/prometheusreengineering/.github/badges/discord.svg)](https://discord.gg/BFDWmPfmXg)
-[![Unit tests](https://raw.githubusercontent.com/prometheusreengineering/verity/badges/unit-tests.svg)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
-[![Verity](https://raw.githubusercontent.com/prometheusreengineering/verity/badges/games.svg)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
-[![Coverage](https://raw.githubusercontent.com/prometheusreengineering/verity/badges/coverage.svg)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+[![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/verity/total?style=for-the-badge)](https://github.com/prometheusreengineering/verity/releases/)
+[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Funit-tests.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+[![Verity](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Fgames.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fverity%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/verity/actions/workflows/verity.yml)
 
 - **One profile, many clients.** A profile holds the targets (versions × loaders), the mods, and every setting. Edit it
   once and every target uses the change.
