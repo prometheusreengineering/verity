@@ -315,6 +315,9 @@ It runs the Verity release it was used at: `@v2` takes the newest 2.x.y, `@v2.0.
 restores; set `defender: keep` on self-hosted runners. `.github/workflows/verity.yml` runs Verity's own end-to-end matrix
 with the sample agent and mod (`samples/testmod/verity.json`), and `all-targets.yml` runs every version nightly.
 
+**Real accounts.** The games' logs name the account they sign in with, and anyone can download a public repository's
+artifacts. Set `upload-report: "false"` for such a run to keep its report on the runner.
+
 **Untrusted code.** The game runs your mod, so on a pull request it runs the pull request's code. Verity never passes
 its own credentials to the game (`VERITY_MSA_REFRESH_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `ACTIONS_*`); the game only
 gets the Minecraft session it plays with. Keep a Microsoft account's token in a GitHub environment with required
