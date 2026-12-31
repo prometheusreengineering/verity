@@ -76,7 +76,9 @@ headless or windowed, to test version/loader-independent mods. The mod reports r
   step: no loader metadata, libraries, assets or natives. Something else downloads it before the run.
 - Minecraft version ordering uses `McVersion` (numeric), never string compare. Version ranges go through
   `VersionPredicate` (Fabric, Maven/mods.toml and selector syntaxes).
-- Downloads go through `Downloader` (sha1/size verify, mirrors, atomic moves). Small metadata goes through `MetaCache`,
+- Downloads go through `Downloader` (sha1/size verify, mirrors, atomic moves). Files on
+  Forge's Maven that have a checksum also come from its mirrors, because it answers 404 for minutes at times;
+  `ForgeMeta` does the same for the version list. Small metadata goes through `MetaCache`,
   which serves stale copies when offline. Installs are serialized with `PathLocks` (in-process + cross-process).
 - A game runs on its version's own Java runtime, unless a Fabric or Ornithe mod's `fabric.mod.json` asks for a newer
   one (`depends.java`, read by `JarInspector` as `ModInfo.minJava`): then `ClientSession.javaFor` takes the oldest

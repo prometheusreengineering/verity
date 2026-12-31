@@ -19,12 +19,24 @@ import java.util.Map;
 public final class ForgeMeta implements LoaderMeta {
     public static final String MAVEN = "https://maven.minecraftforge.net/";
     public static final String METADATA = MAVEN + "net/minecraftforge/forge/maven-metadata.xml";
+    /** Lists the same versions, for when Forge's Maven answers 404 (see {@code Downloader}). */
+    static final String METADATA_MIRROR = "https://maven.creeperhost.net/net/minecraftforge/forge/maven-metadata.xml";
     public static final String PROMOTIONS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
 
     private final MetaCache cache;
 
+    private final String metadata;
+    private final String mirror;
+
     public ForgeMeta(MetaCache cache) {
+        this(cache, METADATA, METADATA_MIRROR);
+    }
+
+    /** For tests: where the version list and its mirror are. */
+    ForgeMeta(MetaCache cache, String metadata, String mirror) {
         this.cache = cache;
+        this.metadata = metadata;
+        this.mirror = mirror;
     }
 
     @Override
@@ -34,7 +46,18 @@ public final class ForgeMeta implements LoaderMeta {
 
     /** mc → full maven versions, newest first. */
     Map<String, List<String>> byGameVersion() throws IOException {
-        return group(MavenMetadata.versions(cache.get(METADATA)));
+        String xml;
+        try {
+            xml = cache.get(metadata);
+        } catch (IOException e) {
+            try {
+                xml = cache.get(mirror);
+            } catch (IOException e2) {
+                e.addSuppressed(e2);
+                throw e;
+            }
+        }
+        return group(MavenMetadata.versions(xml));
     }
 
     static Map<String, List<String>> group(List<String> mavenVersions) {

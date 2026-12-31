@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,24 +33,32 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class Downloader {
     private static final int ATTEMPTS = 3;
-    /** Forge's Maven sometimes answers 404 for minutes for files it has. Everything Verity downloads has to exist. */
-    private static final String FORGE_MAVEN = "maven.minecraftforge.net";
-    private static final long[] NOT_FOUND_PAUSES_MS = {5_000, 15_000, 30_000};
+    /**
+     * Forge's Maven sometimes answers 404 for minutes for files it has. Everything Verity downloads has to exist, so
+     * its files come from these mirrors then, and are asked for again after a pause if no mirror has them either.
+     */
+    private static final URI FORGE_MAVEN = URI.create("https://maven.minecraftforge.net/");
+    private static final List<URI> FORGE_MIRRORS = List.of(
+            URI.create("https://maven.creeperhost.net/"),
+            URI.create("https://maven.neoforged.net/releases/"));
+    private static final long[] NOT_FOUND_PAUSES_MS = {5_000, 15_000, 30_000, 60_000, 120_000};
 
     private final Http http;
-    private final String retriedHost;
+    private final URI flakyMaven;
+    private final List<URI> mirrors;
     private final long[] notFoundPausesMs;
     private final Semaphore permits;
     private final ConcurrentHashMap<Path, CompletableFuture<Void>> inFlight = new ConcurrentHashMap<>();
 
     public Downloader(Http http, int parallelism) {
-        this(http, parallelism, FORGE_MAVEN, NOT_FOUND_PAUSES_MS);
+        this(http, parallelism, FORGE_MAVEN, FORGE_MIRRORS, NOT_FOUND_PAUSES_MS);
     }
 
-    /** For tests: the host whose 404s are retried, and how long to wait before each retry. */
-    Downloader(Http http, int parallelism, String retriedHost, long[] notFoundPausesMs) {
+    /** For tests: the Maven whose 404s are retried, its mirrors, and how long to wait before each retry. */
+    Downloader(Http http, int parallelism, URI flakyMaven, List<URI> mirrors, long[] notFoundPausesMs) {
         this.http = http;
-        this.retriedHost = retriedHost;
+        this.flakyMaven = flakyMaven;
+        this.mirrors = mirrors;
         this.notFoundPausesMs = notFoundPausesMs;
         this.permits = new Semaphore(Math.max(1, parallelism));
     }
@@ -126,18 +136,38 @@ public final class Downloader {
         }
     }
 
+    /**
+     * The artifact's URLs, then the mirrors' for those on Forge's Maven. Only for files with a checksum: a mirror isn't
+     * trusted with the others, Forge's installers, whose code Verity runs.
+     */
+    private List<URI> urls(Artifact a) {
+        if (a.sha1() == null) return a.urls();
+        Set<URI> urls = new LinkedHashSet<>(a.urls());
+        for (URI url : a.urls()) {
+            if (!onFlakyMaven(url)) continue;
+            String path = url.toString().substring(flakyMaven.toString().length());
+            for (URI mirror : mirrors) urls.add(mirror.resolve(path));
+        }
+        return List.copyOf(urls);
+    }
+
+    private boolean onFlakyMaven(URI url) {
+        return url.toString().startsWith(flakyMaven.toString());
+    }
+
     private void fetch(Artifact a) throws IOException {
+        List<URI> urls = urls(a);
         IOException last = null;
         for (int round = 0; ; round++) {
             boolean retry = false;
-            for (URI url : a.urls()) {
+            for (URI url : urls) {
                 for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
                     try {
                         fetchOnce(url, a);
                         return;
                     } catch (Http.HttpStatusException e) {
                         last = e;
-                        if (e.status() == 404 && retriedHost.equals(url.getHost())) retry = true;
+                        if (e.status() == 404 && onFlakyMaven(url)) retry = true;
                         if (e.status() == 404 || e.status() == 403 || e.status() == 410) break; // next mirror
                         // 429 (rate limited) falls through to the backoff below.
                     } catch (IOException e) {
@@ -149,7 +179,7 @@ public final class Downloader {
             if (!retry || round == notFoundPausesMs.length) break;
             sleep(notFoundPausesMs[round]);
         }
-        throw new IOException("Failed to download " + a.name() + " from " + a.urls()
+        throw new IOException("Failed to download " + a.name() + " from " + urls
                 + (last != null ? ": " + last.getMessage() : ""), last);
     }
 
