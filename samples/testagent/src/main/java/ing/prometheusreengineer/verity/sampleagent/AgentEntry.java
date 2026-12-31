@@ -8,7 +8,7 @@ import java.lang.instrument.Instrumentation;
  * sampling the render thread's stack, holds a few seconds, checks that the sample mod loaded (loader targets), and
  * calls {@link Verity#finish()}. Works on vanilla and every loader, since it needs neither.
  * <p>
- * System properties: {@code verity.sample.menuTimeout} (seconds to wait for the menu, default 280),
+ * System properties: {@code verity.sample.menuTimeout} (seconds to wait for the menu, default 480),
  * {@code verity.sample.hold} (seconds to keep running after it, default 5), {@code verity.sample.trace} (log how the
  * render thread's stack changes, to see what each version does).
  */
@@ -38,7 +38,7 @@ public final class AgentEntry {
 
     static void watch(Instrumentation inst) {
         long start = System.currentTimeMillis();
-        long deadline = start + Integer.getInteger("verity.sample.menuTimeout", 280) * 1000L;
+        long deadline = start + Integer.getInteger("verity.sample.menuTimeout", 480) * 1000L;
         boolean trace = Boolean.getBoolean("verity.sample.trace");
         String target = Verity.target();
         MainMenuWatcher watcher;
