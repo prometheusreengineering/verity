@@ -1,10 +1,9 @@
 package ing.prometheusreengineer.verity.sample;
 
 /**
- * One class for every Forge flavour: FML 1.7.10 ({@code cpw...Mod}), FML 1.8-1.12 ({@code modid}), MinecraftForge 1.13+
- * ({@code value}) and NeoForge. Each loader only looks at the annotation it knows and constructs the class.
+ * One class for every Forge flavour: FML 1.8-1.12 ({@code modid}), MinecraftForge 1.13+ ({@code value}) and NeoForge.
+ * Each loader only looks at the annotation it knows and constructs the class.
  */
-@cpw.mods.fml.common.Mod(modid = "veritysample", name = "Verity sample", version = "1", acceptedMinecraftVersions = "*")
 @net.minecraftforge.fml.common.Mod(value = "veritysample", modid = "veritysample", name = "Verity sample", version = "1",
         acceptedMinecraftVersions = "*", clientSideOnly = true)
 @net.neoforged.fml.common.Mod("veritysample")
