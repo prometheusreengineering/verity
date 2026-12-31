@@ -279,21 +279,23 @@ public final class ClientSession {
         }
     }
 
-    /** Launches the client once, and once more if it died of a native fault. */
+    /** Launches the client once, and once more if it died of a native fault or Forge's early window bug. */
     private Attempt launch(InstalledVersion version, Path java, GameInstaller.AssetFolders assets) throws Exception {
         Attempt a = launchAndSupervise(version, java, assets);
+        boolean earlyWindow = earlyWindowBug(crashes);
         if (a.status() == Status.CRASHED && profile.test.retryNativeCrashes && !cancelled
-                && nativeFault(result.exitCode, crashes)) {
+                && (earlyWindow || nativeFault(result.exitCode, crashes))) {
             // Rare native faults on CI runners (Windows access violations, a SIGBUS loading a native library)
             // that don't come back: run it once more rather than fail on them. A real bug crashes twice.
             String first = a.message();
+            String how = earlyWindow ? "hit a bug in Forge's early window" : "crashed natively";
             startNextAttempt();
-            listener.targetLog(target, "[verity] Native crash without a Minecraft crash report (" + first
+            listener.targetLog(target, "[verity] The game " + how + " (" + first
                     + "); retrying once. The first attempt's logs are in attempt-" + launch + "/");
             a = launchAndSupervise(version, java, assets);
             result.retriedAfter = first;
-            String note = a.status() == Status.PASSED ? " (passed on retry; the first attempt crashed natively: "
-                    : " (on retry; the first attempt crashed natively: ";
+            String note = a.status() == Status.PASSED ? " (passed on retry; the first attempt " + how + ": "
+                    : " (on retry; the first attempt " + how + ": ";
             a = new Attempt(a.status(), a.message() + note + first + ")");
         }
         return a;
@@ -323,6 +325,23 @@ public final class ClientSession {
         if ((exit & 0xF0000000) == 0xC0000000) return true;
         // 128 + SIGILL, SIGABRT (the JVM after a fatal error), SIGBUS, SIGFPE, SIGSEGV.
         return exit == 132 || exit == 134 || exit == 135 || exit == 136 || exit == 139;
+    }
+
+    /**
+     * Whether Forge's or NeoForge's early loading window crashed the game because it read a setting of fml.toml as null.
+     * It happens now and then on Windows runners, whatever mods there are.
+     */
+    static boolean earlyWindowBug(List<Path> crashes) {
+        for (Path c : crashes) {
+            try {
+                String report = Files.readString(c, StandardCharsets.UTF_8);
+                if (report.contains("earlydisplay.DisplayWindow.initRender") && report.contains("NullPointerException")
+                        && report.contains("FMLConfig$ConfigValue.getConfigValue")) return true;
+            } catch (IOException e) {
+                // unreadable: not that crash, as far as anyone can tell
+            }
+        }
+        return false;
     }
 
     /** Moves the attempt's files to {@code attempt-<launch>/} and forgets what it reported. */

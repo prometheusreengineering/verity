@@ -61,6 +61,28 @@ public class FakeGame {
                 Verity.finish();
                 Thread.sleep(60_000);
             }
+            case "fake-earlywindow" -> {
+                // Forge's early window fails to read its settings the first time (per marker file); passes after.
+                Path marker = Path.of(System.getProperty("fake.marker") + "-window");
+                if (!Files.exists(marker)) {
+                    Files.writeString(marker, "crashed once");
+                    Path crash = Path.of(gameDir, "crash-reports", "crash-2026-01-01_00.00.00-client.txt");
+                    Files.createDirectories(crash.getParent());
+                    Files.writeString(crash, """
+                            ---- Minecraft Crash Report ----
+
+                            Description: Initializing game
+
+                            Caused by: java.lang.NullPointerException: Cannot invoke "java.lang.Boolean.booleanValue()" because the return value of "net.minecraftforge.fml.loading.FMLConfig$ConfigValue.getConfigValue(com.electronwill.nightconfig.core.file.CommentedFileConfig)" is null
+                            \tat net.minecraftforge.fml.loading.FMLConfig.getBoolConfigValue(FMLConfig.java:136)
+                            \tat net.minecraftforge.fml.earlydisplay.DisplayWindow.initRender(DisplayWindow.java:241)
+                            """);
+                    System.exit(-1);
+                }
+                Verity.pass("loaded");
+                Verity.finish();
+                Thread.sleep(60_000);
+            }
             case "fake-agent" -> {
                 Verity.pass("agent " + System.getProperty("fake.agent"));
                 Verity.finish();

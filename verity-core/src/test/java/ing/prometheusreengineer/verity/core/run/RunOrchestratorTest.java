@@ -390,7 +390,7 @@ class RunOrchestratorTest {
     @Test
     void aNativeCrashWithoutACrashReportIsRetriedOnce() throws Exception {
         VerityHome home = new VerityHome(tmp.resolve("home")).ensureCreated();
-        Profile p = fakeProfile(home, "fake-flaky", "fake-crash");
+        Profile p = fakeProfile(home, "fake-flaky", "fake-crash", "fake-earlywindow");
         p.test.vanillaSmokeSec = 0;
         p.jvm.args.add("-Dfake.marker=" + tmp.resolve("crashed-once"));
         RunOptions opts = new RunOptions();
@@ -408,6 +408,10 @@ class RunOrchestratorTest {
         assertThat(flaky.checks).extracting(CheckResult::name).containsExactly("loaded");
         assertThat(flaky.exitCode).isNotEqualTo(0xC0000005).isNotEqualTo(139);
         assertThat(Path.of(report.runDir).resolve("targets/fake-flaky-vanilla/attempt-1/output.log")).exists();
+
+        TargetResult window = byId.get("fake-earlywindow-vanilla");
+        assertThat(window.status).as(window.message).isEqualTo(Status.PASSED);
+        assertThat(window.message).contains("passed on retry; the first attempt hit a bug in Forge's early window");
 
         // Minecraft wrote a crash report: a real crash, not retried.
         TargetResult crash = byId.get("fake-crash-vanilla");
