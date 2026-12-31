@@ -50,6 +50,11 @@ public final class LaunchCommandBuilder {
         // Mitigates Log4Shell on versions whose bundled log4j supports the flag.
         cmd.add("-Dlog4j2.formatMsgNoLookups=true");
         if (limitAvx(v, baseEnv)) cmd.add("-XX:UseAVX=2");
+        // LWJGL 3 unpacks its natives into a temp folder every game of the user shares, and a game can load a library
+        // another one is still writing ("%1 is not a valid Win32 application"). Minecraft 1.20+ passes a folder of its
+        // own (SharedLibraryExtractPath, which wins); before that, and for a mod's LWJGL, this one does it. Unlike that
+        // path it keeps versions apart. LWJGL resolves it against the temp folder, so an absolute path stays as it is.
+        cmd.add("-Dorg.lwjgl.system.SharedLibraryExtractDirectory=" + r.nativesDir().resolve("lwjgl").toAbsolutePath());
         r.systemProperties().forEach((k, val) -> cmd.add("-D" + k + "=" + val));
 
         List<String> jvm = new ArrayList<>();
