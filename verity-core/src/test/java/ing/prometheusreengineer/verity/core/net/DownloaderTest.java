@@ -74,7 +74,7 @@ class DownloaderTest {
     @Test
     void retriesAMissingFileOnlyOnForgesMaven() throws Exception {
         Http http = downloader().http();
-        Downloader forge = new Downloader(http, 4, "127.0.0.1", new long[]{1, 1});
+        Downloader forge = new Downloader(http, 4, URI.create(base + "/"), List.of(), new long[]{1, 1});
         absent.set(2);
         Path target = tmp.resolve("back.jar");
         forge.download(Downloader.Artifact.of(base + "/absent/a.jar", target, null, -1));
@@ -91,6 +91,22 @@ class DownloaderTest {
         assertThatThrownBy(() -> downloader().download(Downloader.Artifact.of(base + "/missing/c.jar", tmp.resolve("c.jar"), null, -1)))
                 .isInstanceOf(IOException.class);
         assertThat(hits).hasValue(1);
+    }
+
+    @Test
+    void takesForgesFilesFromAMirrorOnlyWithAChecksum() throws Exception {
+        Downloader forge = new Downloader(downloader().http(), 4, URI.create(base + "/missing/"),
+                List.of(URI.create(base + "/missing-too/"), URI.create(base + "/mirror/")), new long[]{});
+        String sha1 = Hashing.sha1("content of /mirror/a.jar".getBytes(StandardCharsets.UTF_8));
+        Path target = tmp.resolve("mirrored.jar");
+        forge.download(Downloader.Artifact.of(base + "/missing/a.jar", target, sha1, -1));
+        assertThat(target).hasContent("content of /mirror/a.jar");
+
+        // Not what Forge's checksum says.
+        assertThatThrownBy(() -> forge.download(Downloader.Artifact.of(base + "/missing/b.jar", tmp.resolve("b.jar"), sha1, -1)))
+                .hasMessageContaining("SHA-1 mismatch");
+        assertThatThrownBy(() -> forge.download(Downloader.Artifact.of(base + "/missing/c.jar", tmp.resolve("c.jar"), null, -1)))
+                .hasMessageContaining("HTTP 404").hasMessageNotContaining("mirror");
     }
 
     @Test
