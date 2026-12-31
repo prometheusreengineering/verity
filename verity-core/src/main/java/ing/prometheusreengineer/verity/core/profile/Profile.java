@@ -268,7 +268,8 @@ public class Profile {
         public int vanillaSmokeSec = 60;
         /**
          * Run a client once more if it dies of a native fault (an access violation, a fatal signal or a JVM error log)
-         * without a Minecraft crash report. CI runners occasionally have such crashes that don't come back; a real bug
+         * without a Minecraft crash report, or if Forge's or NeoForge's early loading window crashed it by reading a
+         * missing setting. CI runners occasionally have such crashes that don't come back; a real bug
          * crashes again. The result records the first attempt in {@code retriedAfter}.
          */
         public boolean retryNativeCrashes = true;

@@ -31,13 +31,25 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class Downloader {
     private static final int ATTEMPTS = 3;
+    /** Forge's Maven sometimes answers 404 for minutes for files it has. Everything Verity downloads has to exist. */
+    private static final String FORGE_MAVEN = "maven.minecraftforge.net";
+    private static final long[] NOT_FOUND_PAUSES_MS = {5_000, 15_000, 30_000};
 
     private final Http http;
+    private final String retriedHost;
+    private final long[] notFoundPausesMs;
     private final Semaphore permits;
     private final ConcurrentHashMap<Path, CompletableFuture<Void>> inFlight = new ConcurrentHashMap<>();
 
     public Downloader(Http http, int parallelism) {
+        this(http, parallelism, FORGE_MAVEN, NOT_FOUND_PAUSES_MS);
+    }
+
+    /** For tests: the host whose 404s are retried, and how long to wait before each retry. */
+    Downloader(Http http, int parallelism, String retriedHost, long[] notFoundPausesMs) {
         this.http = http;
+        this.retriedHost = retriedHost;
+        this.notFoundPausesMs = notFoundPausesMs;
         this.permits = new Semaphore(Math.max(1, parallelism));
     }
 
@@ -116,20 +128,26 @@ public final class Downloader {
 
     private void fetch(Artifact a) throws IOException {
         IOException last = null;
-        for (URI url : a.urls()) {
-            for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
-                try {
-                    fetchOnce(url, a);
-                    return;
-                } catch (Http.HttpStatusException e) {
-                    last = e;
-                    if (e.status() == 404 || e.status() == 403 || e.status() == 410) break; // next mirror
-                    // 429 (rate limited) falls through to the backoff below.
-                } catch (IOException e) {
-                    last = e;
+        for (int round = 0; ; round++) {
+            boolean retry = false;
+            for (URI url : a.urls()) {
+                for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+                    try {
+                        fetchOnce(url, a);
+                        return;
+                    } catch (Http.HttpStatusException e) {
+                        last = e;
+                        if (e.status() == 404 && retriedHost.equals(url.getHost())) retry = true;
+                        if (e.status() == 404 || e.status() == 403 || e.status() == 410) break; // next mirror
+                        // 429 (rate limited) falls through to the backoff below.
+                    } catch (IOException e) {
+                        last = e;
+                    }
+                    if (attempt < ATTEMPTS) sleep(500L * attempt * attempt);
                 }
-                if (attempt < ATTEMPTS) sleep(500L * attempt * attempt);
             }
+            if (!retry || round == notFoundPausesMs.length) break;
+            sleep(notFoundPausesMs[round]);
         }
         throw new IOException("Failed to download " + a.name() + " from " + a.urls()
                 + (last != null ? ": " + last.getMessage() : ""), last);

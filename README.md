@@ -114,7 +114,7 @@ Profiles are JSON files. `verity profile new` and `import` store them in `<home>
 | `test.startupTimeoutSec` | The mod must connect through verity-api within this time |
 | `test.timeoutSec` | `Verity.finish()` must be called within this time |
 | `test.vanillaSmokeSec` | A vanilla client that never connects (no agent reports through verity-api) passes after running this long without crashing (0 = require the hook) |
-| `test.retryNativeCrashes` | Run a client once more if it dies of a native fault (access violation, fatal signal or JVM error log) without a Minecraft crash report (default on). CI runners rarely have such crashes; a real bug crashes again. The result's `retriedAfter` says how the first attempt ended, and its logs stay in `targets/<id>/attempt-1/` |
+| `test.retryNativeCrashes` | Run a client once more if it dies of a native fault (access violation, fatal signal or JVM error log) without a Minecraft crash report, or if Forge's or NeoForge's early loading window crashed it by reading a missing setting (default on). CI runners rarely have such crashes; a real bug crashes again. The result's `retriedAfter` says how the first attempt ended, and its logs stay in `targets/<id>/attempt-1/` |
 | `test.launches` | Start each client this many times in the same instance (default 1), so a mod can check what outlasts a restart. `-Dverity.launch` says which launch it is, from 1. Every launch has to pass, and their checks add up; the earlier ones' logs stay in `targets/<id>/launch-<n>/` |
 | `test.smokeSec` | Modded targets pass after running this long without crashing, unless the mod reports through verity-api (0 = the mod must report) |
 | `run.onlyTargetsWithAllMods` | Skip targets where some mod entry has no file. An entry whose own `loaders`/`minecraft` rules exclude the target doesn't count. Skipped targets don't fail the run |
@@ -314,6 +314,9 @@ It runs the Verity release it was used at: `@v2` takes the newest 2.x.y, `@v2.0.
 `version`, or point `jar` at your own build). On Windows it also turns off Defender's real-time scanning for the job, which otherwise scans every file the cache
 restores; set `defender: keep` on self-hosted runners. `.github/workflows/verity.yml` runs Verity's own end-to-end matrix
 with the sample agent and mod (`samples/testmod/verity.json`), and `all-targets.yml` runs every version nightly.
+
+**Real accounts.** The games' logs name the account they sign in with, and anyone can download a public repository's
+artifacts. Set `upload-report: "false"` for such a run to keep its report on the runner.
 
 **Untrusted code.** The game runs your mod, so on a pull request it runs the pull request's code. Verity never passes
 its own credentials to the game (`VERITY_MSA_REFRESH_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `ACTIONS_*`); the game only

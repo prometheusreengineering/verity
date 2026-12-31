@@ -50,6 +50,16 @@ class LaunchCommandBuilderTest {
     }
 
     @Test
+    void everyGameUnpacksLwjglIntoItsOwnFolder() throws Exception {
+        String own = "-Dorg.lwjgl.system.SharedLibraryExtractDirectory=" + tmp.resolve("natives/lwjgl").toAbsolutePath();
+        for (String id : List.of("1.8.9", "fabric-loader-0.16.14-1.20.1")) {
+            List<String> cmd = LaunchCommandBuilder.build(request(id), LINUX);
+            assertThat(cmd).containsOnlyOnce(own);
+            assertThat(cmd.indexOf(own)).isLessThan(cmd.indexOf("-cp"));
+        }
+    }
+
+    @Test
     void capsAvxOnlyForMojangsEarlyJava16And17OnX86() throws Exception {
         VersionJson v = new VersionJson();
         v.javaVersion = new VersionJson.JavaVersion();

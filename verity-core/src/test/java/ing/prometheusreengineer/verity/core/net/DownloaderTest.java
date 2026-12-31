@@ -27,6 +27,7 @@ class DownloaderTest {
     AtomicInteger hits = new AtomicInteger();
     volatile boolean online = true;
     AtomicInteger limited = new AtomicInteger();
+    AtomicInteger absent = new AtomicInteger();
     List<String> storageAuth = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @TempDir
@@ -40,6 +41,8 @@ class DownloaderTest {
             String path = ex.getRequestURI().getPath();
             if (path.startsWith("/storage")) storageAuth.add(String.valueOf(ex.getRequestHeaders().getFirst("Authorization")));
             if (!online || path.startsWith("/missing")) {
+                ex.sendResponseHeaders(404, -1);
+            } else if (path.startsWith("/absent") && absent.getAndDecrement() > 0) {
                 ex.sendResponseHeaders(404, -1);
             } else if (path.startsWith("/limited") && limited.getAndDecrement() > 0) {
                 ex.sendResponseHeaders(429, -1);
@@ -66,6 +69,28 @@ class DownloaderTest {
 
     Downloader downloader() {
         return new Downloader(new Http(java.net.http.HttpClient.newBuilder().proxy(java.net.ProxySelector.of(null)).build()), 4);
+    }
+
+    @Test
+    void retriesAMissingFileOnlyOnForgesMaven() throws Exception {
+        Http http = downloader().http();
+        Downloader forge = new Downloader(http, 4, "127.0.0.1", new long[]{1, 1});
+        absent.set(2);
+        Path target = tmp.resolve("back.jar");
+        forge.download(Downloader.Artifact.of(base + "/absent/a.jar", target, null, -1));
+        assertThat(target).hasContent("content of /absent/a.jar");
+        assertThat(hits).hasValue(3);
+
+        // Still missing after the last pause: it fails like any other.
+        hits.set(0);
+        assertThatThrownBy(() -> forge.download(Downloader.Artifact.of(base + "/missing/b.jar", tmp.resolve("b.jar"), null, -1)))
+                .isInstanceOf(IOException.class).hasMessageContaining("HTTP 404");
+        assertThat(hits).hasValue(3);
+
+        hits.set(0);
+        assertThatThrownBy(() -> downloader().download(Downloader.Artifact.of(base + "/missing/c.jar", tmp.resolve("c.jar"), null, -1)))
+                .isInstanceOf(IOException.class);
+        assertThat(hits).hasValue(1);
     }
 
     @Test

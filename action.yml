@@ -52,6 +52,12 @@ inputs:
     description: Where to write report.json, junit.xml, report.html and logs.
     required: false
     default: verity-report
+  upload-report:
+    description: >-
+      "false" keeps the report on the runner instead of uploading it, and its timings with it. Use it when the games
+      sign in with a real account: their logs name it, and anyone can download a public repository's artifacts.
+    required: false
+    default: "true"
   version:
     description: >
       Verity release to use (a tag such as v1.0.0, or "latest"). By default, the release this action was used at:
@@ -489,7 +495,7 @@ runs:
           .verity-home/apt
 
     - name: Upload reports
-      if: always() && steps.run.outcome != 'skipped'
+      if: always() && steps.run.outcome != 'skipped' && inputs.upload-report != 'false'
       uses: actions/upload-artifact@v7
       with:
         name: verity-${{ steps.key.outputs.mode == 'prepare' && 'prepare' || 'report' }}-${{ steps.run.outputs.artifact }}
@@ -498,7 +504,7 @@ runs:
 
     # Just the report, small enough for a later plan to download: it learns this project's run times from it.
     - name: Upload timings
-      if: always() && steps.run.outcome != 'skipped' && steps.key.outputs.mode == 'run'
+      if: always() && steps.run.outcome != 'skipped' && steps.key.outputs.mode == 'run' && inputs.upload-report != 'false'
       uses: actions/upload-artifact@v7
       with:
         name: verity-timing-${{ steps.run.outputs.artifact }}
